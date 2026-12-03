@@ -49,13 +49,31 @@ final class HistoryPersistenceTests: XCTestCase {
         XCTAssertEqual(loaded.schemaVersion, HistoryFile.currentSchemaVersion)
     }
 
-    func testUnreadableFileDoesNotThrowAndReturnsEmpty() throws {
-        let url = tempDir.appendingPathComponent("garbage.json")
-        try Data("not json at all {{{".utf8).write(to: url)
+    func testUnreadableFileReturnsEmptyAndIsPreservedUnderANewName() throws {
+        let url = tempDir.appendingPathComponent("history.json")
+        let truncated = Data("{\"schemaVersion\":1,\"snapshots\":[".utf8)
+        try truncated.write(to: url)
 
         let loaded = HistoryPersistence.load(from: url)
 
         XCTAssertEqual(loaded, HistoryFile.empty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        let backups = try FileManager.default.contentsOfDirectory(atPath: tempDir.path)
+            .filter { $0.hasPrefix("history.corrupt-") && $0.hasSuffix(".json") }
+        XCTAssertEqual(backups.count, 1)
+        let backup = tempDir.appendingPathComponent(try XCTUnwrap(backups.first))
+        XCTAssertEqual(try Data(contentsOf: backup), truncated)
+    }
+
+    func testSaveAfterCorruptLoadLeavesTheBackupUntouched() throws {
+        let url = tempDir.appendingPathComponent("history.json")
+        try Data("garbage".utf8).write(to: url)
+
+        HistoryPersistence.save(HistoryPersistence.load(from: url), to: url)
+
+        let names = try FileManager.default.contentsOfDirectory(atPath: tempDir.path)
+        XCTAssertEqual(names.filter { $0.hasPrefix("history.corrupt-") }.count, 1)
+        XCTAssertTrue(names.contains("history.json"))
     }
 
     // MARK: - Rollup merging

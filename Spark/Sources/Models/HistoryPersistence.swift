@@ -54,8 +54,8 @@ struct HistoryFile: Codable, Equatable, Sendable {
 enum HistoryPersistence {
     /// Loads `history.json`, tolerating the pre-rollup format it shipped in (a bare
     /// `[UsageSnapshot]` array, no wrapper object). A file that can't be read as either format
-    /// yields an empty history rather than throwing — existing history is never lost to a
-    /// decode error, but it is also never silently fabricated from unreadable bytes.
+    /// yields an empty history rather than throwing. The unreadable file is moved to
+    /// `history.corrupt-<timestamp>.json` first, so the next save cannot overwrite it.
     static func load(from url: URL) -> HistoryFile {
         guard let data = try? Data(contentsOf: url) else { return .empty }
 
@@ -65,12 +65,21 @@ enum HistoryPersistence {
         if let legacySnapshots = try? JSONDecoder().decode([UsageSnapshot].self, from: data) {
             return HistoryFile(schemaVersion: HistoryFile.currentSchemaVersion, snapshots: legacySnapshots, rollups: [:])
         }
+        preserveCorruptFile(at: url)
         return .empty
     }
 
     static func save(_ file: HistoryFile, to url: URL) {
         if let data = try? JSONEncoder().encode(file) {
-            try? data.write(to: url)
+            try? data.write(to: url, options: .atomic)
         }
+    }
+
+    private static func preserveCorruptFile(at url: URL) {
+        let stamp = Int(Date().timeIntervalSince1970)
+        let name = url.deletingPathExtension().lastPathComponent
+        let backup = url.deletingLastPathComponent()
+            .appendingPathComponent("\(name).corrupt-\(stamp).\(url.pathExtension)")
+        try? FileManager.default.moveItem(at: url, to: backup)
     }
 }

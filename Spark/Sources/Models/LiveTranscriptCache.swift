@@ -18,7 +18,7 @@ enum TranscriptCachePersistence {
 
     static func save(_ store: TranscriptCacheStore, to url: URL = defaultFileURL) {
         if let data = try? JSONEncoder().encode(store) {
-            try? data.write(to: url)
+            try? data.write(to: url, options: .atomic)
         }
     }
 }
