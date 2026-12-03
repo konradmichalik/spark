@@ -298,6 +298,7 @@ enum TranscriptCache {
 
     /// Mutable state threaded through one file's line-by-line parse.
     private struct LineParseState {
+        let decoder = JSONDecoder()
         var buckets: [String: DayAggregate] = [:]
         var dedup: TokenDeduplicator
         var discoveredCwd: String?
@@ -314,7 +315,7 @@ enum TranscriptCache {
     private static func processLine(_ line: String, fileURL: URL, pathSessionId: String?, state: inout LineParseState) {
         guard !line.isEmpty,
               let lineData = line.data(using: .utf8),
-              let entry = try? JSONDecoder().decode(SessionEntry.self, from: lineData) else {
+              let entry = try? state.decoder.decode(SessionEntry.self, from: lineData) else {
             return
         }
 
@@ -322,7 +323,7 @@ enum TranscriptCache {
             state.discoveredCwd = cwd
         }
 
-        let timestamp = entry.timestamp.flatMap(parseISO8601)
+        let timestamp = entry.timestamp.flatMap(CodexSessionStats.parseDate)
         if let timestamp {
             state.activity = ActivitySpan(first: timestamp, last: timestamp).including(state.activity)
         }
@@ -381,14 +382,6 @@ enum TranscriptCache {
 
     private static func mtimeFallback(for fileURL: URL) -> Date {
         (try? fileURL.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? Date()
-    }
-
-    private static func parseISO8601(_ string: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: string) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: string)
     }
 
     static func dayKey(for date: Date, calendar: Calendar = .current) -> String {
