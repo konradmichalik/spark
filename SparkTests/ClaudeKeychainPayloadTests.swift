@@ -1,7 +1,7 @@
 import XCTest
 @testable import Spark
 
-final class OAuthRefreshTests: XCTestCase {
+final class ClaudeKeychainPayloadTests: XCTestCase {
 
     // MARK: - ClaudeCredentials JSON parsing
 
