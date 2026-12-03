@@ -67,6 +67,10 @@ struct ClaudeConnectionCard: View {
                 SettingsDivider()
                 notice(error)
             }
+            if state.needsReconnect, state.authMethod != .longLivedToken {
+                SettingsDivider()
+                notice("To avoid this prompt, use a long-lived token from claude setup-token (see below).")
+            }
             if !state.isAuthenticated {
                 SettingsDivider()
                 SettingsRow(title: "Claude Code not installed or not signed in?") {
