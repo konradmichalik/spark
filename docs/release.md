@@ -32,6 +32,7 @@ Spark follows [Semantic Versioning](https://semver.org/):
 1. **GitHub Actions takes over:**
 
    The `release.yml` workflow automatically:
+   - Runs the tests; a failing test stops the release
    - Builds dual-architecture binaries (arm64 + x86_64)
    - Packages each into a DMG
    - Creates a GitHub Release with auto-generated notes
