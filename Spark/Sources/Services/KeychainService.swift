@@ -62,8 +62,6 @@ enum KeychainService {
         update { store in
             store.oauthToken = credentials.accessToken
             store.accountTier = credentials.accountTier.displayName
-            store.refreshToken = credentials.refreshToken
-            store.tokenExpiresAt = credentials.expiresAt?.timeIntervalSince1970
         }
     }
 
@@ -72,38 +70,13 @@ enum KeychainService {
         loadStore().accountTier
     }
 
-    /// Read cached refresh token + expiry from Spark's own keychain entry (no prompt).
-    static func readCachedRefreshToken() -> (token: String, expiresAt: Date?)? {
-        let store = loadStore()
-        guard let token = store.refreshToken, !token.isEmpty else { return nil }
-        let expiresAt = store.tokenExpiresAt.map { Date(timeIntervalSince1970: $0) }
-        return (token, expiresAt)
-    }
-
-    /// Persist a refreshed OAuth token pair. Refresh token is preserved when the server
-    /// does not rotate it. Expiry is recomputed from `expiresIn` seconds.
-    @MainActor
-    static func saveRefreshedTokens(_ response: RefreshTokenResponse) {
-        let expiry = Date().addingTimeInterval(TimeInterval(response.expiresIn))
-        update { store in
-            store.oauthToken = response.accessToken
-            if let rotated = response.refreshToken {
-                store.refreshToken = rotated
-            }
-            store.tokenExpiresAt = expiry.timeIntervalSince1970
-        }
-    }
-
-    /// Clear all credential material a logout removes (token, tier, long-lived token,
-    /// refresh token + expiry) so no stale secret survives an account switch or logout.
+    /// Clear all credential material a logout removes (token, tier, long-lived token) so no stale secret survives an account switch or logout.
     @MainActor
     static func clearForLogout() {
         update { store in
             store.oauthToken = nil
             store.accountTier = nil
             store.longLivedToken = nil
-            store.refreshToken = nil
-            store.tokenExpiresAt = nil
         }
     }
 
@@ -129,9 +102,7 @@ enum KeychainService {
         let migrated = SparkCredentialStore.fromLegacy(
             longLivedToken: readLegacy(longLivedTokenAccount),
             oauthToken: readLegacy(legacyOAuthAccount),
-            accountTier: readLegacy(legacyTierAccount),
-            refreshToken: readLegacy(legacyRefreshAccount),
-            tokenExpiresAtRaw: readLegacy(legacyExpiresAtAccount)
+            accountTier: readLegacy(legacyTierAccount)
         )
 
         guard !migrated.isEmpty else {
@@ -279,27 +250,21 @@ enum KeychainService {
 
 struct ClaudeCredentials {
     let accessToken: String
-    let refreshToken: String?
-    let expiresAt: Date?
     let subscriptionType: String?
     let rateLimitTier: String?
 
     init(
         accessToken: String,
-        refreshToken: String? = nil,
-        expiresAt: Date? = nil,
         subscriptionType: String?,
         rateLimitTier: String?
     ) {
         self.accessToken = accessToken
-        self.refreshToken = refreshToken
-        self.expiresAt = expiresAt
         self.subscriptionType = subscriptionType
         self.rateLimitTier = rateLimitTier
     }
 
     /// Parse from the Claude Code keychain JSON blob.
-    /// Shape: `{"claudeAiOauth": {"accessToken": "...", "refreshToken": "...", "expiresAt": <ms>, ...}}`
+    /// Shape: `{"claudeAiOauth": {"accessToken": "...", "subscriptionType": "...", ...}}`
     init?(jsonData: Data) {
         guard let json = try? JSONSerialization.jsonObject(with: jsonData) as? [String: Any],
               let oauth = json["claudeAiOauth"] as? [String: Any],
@@ -308,12 +273,6 @@ struct ClaudeCredentials {
             return nil
         }
         self.accessToken = token
-        self.refreshToken = oauth["refreshToken"] as? String
-        if let ms = oauth["expiresAt"] as? Double {
-            self.expiresAt = Date(timeIntervalSince1970: ms / 1000)
-        } else {
-            self.expiresAt = nil
-        }
         self.subscriptionType = oauth["subscriptionType"] as? String
         self.rateLimitTier = oauth["rateLimitTier"] as? String
     }
