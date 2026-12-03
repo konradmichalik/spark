@@ -32,6 +32,7 @@ actor LiveTranscriptCache {
 
     private let fileURL: URL
     private var store: TranscriptCacheStore?
+    private var didPruneDeletedFiles = false
     /// The baseline changes only when `aggregate` parsed something or the 15-minute window
     /// turned over, so the active-sessions ticker does not merge and sort every file again.
     private var cachedBaseline: (window: Int, baseline: BurnRateBaseline)?
@@ -84,6 +85,22 @@ actor LiveTranscriptCache {
             TranscriptCachePersistence.save(current, to: fileURL)
         }
         return combined
+    }
+
+    /// Removes the entries of deleted transcripts whose days are already permanent rollups, once
+    /// per launch: Claude Code deletes transcripts rarely, so a rescan of the entries on every
+    /// refresh would only cost stat calls.
+    func pruneDeletedFiles(coveredBy rollupDays: Set<String>, now: Date = Date()) {
+        guard !didPruneDeletedFiles else { return }
+        didPruneDeletedFiles = true
+        let current = store ?? TranscriptCachePersistence.load(from: fileURL)
+        let pruned = current.pruningDeletedFiles(coveredBy: rollupDays, now: now) {
+            FileManager.default.fileExists(atPath: $0)
+        }
+        guard pruned != current else { return }
+        store = pruned
+        cachedBaseline = nil
+        TranscriptCachePersistence.save(pruned, to: fileURL)
     }
 
     /// Currently active sessions, derived purely from the cached per-file metadata (`mtime`,

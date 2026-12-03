@@ -772,9 +772,11 @@ final class AppState: ObservableObject {
         let closedDays = await LiveTranscriptCache.shared.closedDayRollups()
         let updated = DailyRollup.merging(closedDays, into: rollups)
 
-        guard updated.count != rollups.count else { return }
-        rollups = updated
-        saveHistory()
+        if updated.count != rollups.count {
+            rollups = updated
+            saveHistory()
+        }
+        await LiveTranscriptCache.shared.pruneDeletedFiles(coveredBy: Set(updated.keys))
     }
 
     /// Rollups as pretty-printed JSON, for the Settings export action.
