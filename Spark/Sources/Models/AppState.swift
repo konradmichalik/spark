@@ -296,7 +296,7 @@ final class AppState: ObservableObject {
         } catch let error as UsageClient.ClientError {
             switch error {
             case .rateLimited:
-                await handleRateLimited()
+                handleRateLimited()
             case .unauthorized:
                 await handleUnauthorized()
             default:
@@ -365,20 +365,16 @@ final class AppState: ObservableObject {
         await writeExternalExportIfEnabled()
     }
 
-    private func handleRateLimited() async {
+    /// Exponential backoff after a 429: 10, 20, 40, then 60 minutes (cap), in seconds.
+    nonisolated static func rateLimitBackoff(attempt: Int) -> TimeInterval {
+        min(600 * pow(2.0, Double(max(attempt, 1) - 1)), 3600)
+    }
+
+    private func handleRateLimited() {
         consecutiveRateLimits += 1
         Self.log.notice("handleRateLimited: attempt \(self.consecutiveRateLimits, privacy: .public)")
 
-        // Try refreshing the token — a new token resets the per-token rate limit.
-        do {
-            try await refreshTokenAndFetch()
-            return
-        } catch {
-            Self.log.error("handleRateLimited: refresh failed — \(error.localizedDescription, privacy: .public)")
-        }
-
-        // Exponential backoff: 10min → 20min → 40min → 60min (cap)
-        let backoff = min(600 * pow(2.0, Double(consecutiveRateLimits - 1)), 3600)
+        let backoff = Self.rateLimitBackoff(attempt: consecutiveRateLimits)
         let backoffMinutes = Int(backoff / 60)
         Self.log.notice("handleRateLimited: backing off \(backoffMinutes, privacy: .public) min")
         lastError = "Rate limited. Retrying in \(backoffMinutes) min."
