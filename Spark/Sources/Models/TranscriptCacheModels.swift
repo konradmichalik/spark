@@ -138,6 +138,15 @@ struct DedupKey: Codable, Equatable, Hashable, Sendable {
 /// `(message.id, requestId)` pairs are already counted so a later scan doesn't recount a
 /// duplicate written after this file was last parsed, and the project's readable name.
 struct FileParseCache: Codable, Equatable, Sendable {
+    /// How long after its last write a file keeps its dedup keys. Duplicates are written next to
+    /// each other, so the keys of a quiet file are dead weight (89% of the cache file). A
+    /// duplicate straddling a longer gap would be counted twice.
+    static let dedupKeyRetention: TimeInterval = 24 * 60 * 60
+
+    mutating func dropDedupKeysIfQuiet(now: Date) {
+        if now.timeIntervalSince(mtime) > Self.dedupKeyRetention { seenDedupKeys = [] }
+    }
+
     var mtime: Date
     var size: Int64
     var parsedByteOffset: Int64
@@ -237,4 +246,25 @@ struct TranscriptCacheStore: Codable, Equatable, Sendable {
 
     var schemaVersion: Int
     var files: [String: FileParseCache]
+
+    /// Drops the entries of transcripts Claude Code has deleted, once nothing reads them any more:
+    /// every day they hold is already a permanent rollup (`rollupDays`), and their last write is
+    /// older than the burn rate baseline's span. Statistics only enumerate files on disk, so the
+    /// entry of a deleted file feeds nothing else. `fileExists` is asked last, only for entries
+    /// that pass the cheap checks.
+    func pruningDeletedFiles(
+        coveredBy rollupDays: Set<String>,
+        now: Date = Date(),
+        fileExists: (String) -> Bool
+    ) -> TranscriptCacheStore {
+        let oldest = now.addingTimeInterval(-BurnRateBaseline.span)
+        var pruned = self
+        pruned.files = files.filter { path, file in
+            let removable = file.mtime < oldest
+                && file.dailyBuckets.keys.allSatisfy(rollupDays.contains)
+                && !fileExists(path)
+            return !removable
+        }
+        return pruned
+    }
 }

@@ -80,6 +80,7 @@ enum TranscriptCache {
         claudeDir: URL,
         cutoff: Date?,
         upperCutoff: Date? = nil,
+        now: Date = Date(),
         store: inout TranscriptCacheStore
     ) -> TranscriptTotals {
         // `FileManager.enumerator` fully resolves symlinks in the paths it yields (e.g. macOS's
@@ -112,13 +113,14 @@ enum TranscriptCache {
             let path = fileURL.path
             let project = projectKey(forTranscriptAt: fileURL, projectsDir: projectsDir)
             let pathSessionId = sessionId(forTranscriptAt: fileURL, projectsDir: projectsDir)
-            let updated = updatedCache(
+            var updated = updatedCache(
                 existing: store.files[path],
                 fileURL: fileURL,
                 mtime: mtime,
                 size: Int64(size),
                 pathSessionId: pathSessionId
             )
+            updated.dropDedupKeysIfQuiet(now: now)
             store.files[path] = updated
 
             if let project, let cwd = updated.discoveredCwd, totals.projectDisplayNames[project] == nil {
