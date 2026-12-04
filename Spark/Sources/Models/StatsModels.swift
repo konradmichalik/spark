@@ -266,11 +266,12 @@ enum LiveStatsParser {
 
         let startTimestamp = (period.startDate?.timeIntervalSince1970 ?? 0) * 1000
         var messageCount = 0
+        let decoder = JSONDecoder()
 
         for line in content.components(separatedBy: "\n").reversed() {
             guard !line.isEmpty,
                   let lineData = line.data(using: .utf8),
-                  let entry = try? JSONDecoder().decode(HistoryEntry.self, from: lineData) else {
+                  let entry = try? decoder.decode(HistoryEntry.self, from: lineData) else {
                 continue
             }
             if entry.timestamp < startTimestamp { break }

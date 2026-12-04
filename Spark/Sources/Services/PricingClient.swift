@@ -64,7 +64,7 @@ enum PricingClient {
 
     static func saveCache(_ cache: PricingCache, to url: URL) {
         if let data = try? JSONEncoder().encode(cache) {
-            try? data.write(to: url)
+            try? data.write(to: url, options: .atomic)
         }
     }
 }

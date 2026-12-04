@@ -296,7 +296,7 @@ final class AppState: ObservableObject {
         } catch let error as UsageClient.ClientError {
             switch error {
             case .rateLimited:
-                await handleRateLimited()
+                handleRateLimited()
             case .unauthorized:
                 await handleUnauthorized()
             default:
@@ -309,37 +309,17 @@ final class AppState: ObservableObject {
         isLoading = false
     }
 
-    private func refreshTokenAndFetch() async throws {
-        Self.log.notice("refreshTokenAndFetch: attempting silent token refresh")
-
-        // Strategy 1: Use cached refresh token (no Keychain prompt — Spark owns this entry)
-        if let cached = KeychainService.readCachedRefreshToken() {
-            do {
-                let new = try await Task.detached {
-                    try await UsageClient.refreshAccessToken(refreshToken: cached.token)
-                }.value
-                Self.log.notice("refreshTokenAndFetch: OAuth refresh succeeded")
-                oauthToken = new.accessToken
-                KeychainService.saveRefreshedTokens(new)
-                try await fetchUsageAndApply(token: new.accessToken)
-                return
-            } catch {
-                Self.log.error("refreshTokenAndFetch: OAuth refresh failed — \(error.localizedDescription, privacy: .public)")
-                // fall through to Strategy 2
-            }
-        } else {
-            Self.log.info("refreshTokenAndFetch: no cached refresh token, falling back to silent Keychain read")
-        }
-
-        // Strategy 2: Silent re-read from Claude Code Keychain (may fail if ACL was reset)
+    /// Re-reads the Claude Code keychain item and fetches once. Spark never refreshes the
+    /// token itself: refresh tokens are single use, so doing it here would sign the CLI out.
+    private func rereadCredentialsAndFetch() async throws {
         guard let credentials = await Task.detached(operation: {
             KeychainService.readClaudeCodeCredentials(silent: true)
         }).value else {
-            Self.log.error("refreshTokenAndFetch: silent read failed — no credentials")
+            Self.log.error("rereadCredentialsAndFetch: silent read failed, no credentials")
             throw UsageClient.ClientError.unauthorized
         }
         let tokenChanged = credentials.accessToken != oauthToken
-        Self.log.notice("refreshTokenAndFetch: token \(tokenChanged ? "changed" : "unchanged", privacy: .public)")
+        Self.log.notice("rereadCredentialsAndFetch: token \(tokenChanged ? "changed" : "unchanged", privacy: .public)")
         oauthToken = credentials.accessToken
         accountTier = credentials.accountTier
         KeychainService.cacheCredentials(credentials)
@@ -360,25 +340,21 @@ final class AppState: ObservableObject {
             lastUpdated: Date()
         )
         consecutiveRateLimits = 0
-        Self.log.notice("refreshTokenAndFetch: fetch succeeded after refresh")
+        addHistorySnapshot()
         scheduleNextRefresh()
         await writeExternalExportIfEnabled()
     }
 
-    private func handleRateLimited() async {
+    /// Exponential backoff after a 429: 10, 20, 40, then 60 minutes (cap), in seconds.
+    nonisolated static func rateLimitBackoff(attempt: Int) -> TimeInterval {
+        min(600 * pow(2.0, Double(max(attempt, 1) - 1)), 3600)
+    }
+
+    private func handleRateLimited() {
         consecutiveRateLimits += 1
         Self.log.notice("handleRateLimited: attempt \(self.consecutiveRateLimits, privacy: .public)")
 
-        // Try refreshing the token — a new token resets the per-token rate limit.
-        do {
-            try await refreshTokenAndFetch()
-            return
-        } catch {
-            Self.log.error("handleRateLimited: refresh failed — \(error.localizedDescription, privacy: .public)")
-        }
-
-        // Exponential backoff: 10min → 20min → 40min → 60min (cap)
-        let backoff = min(600 * pow(2.0, Double(consecutiveRateLimits - 1)), 3600)
+        let backoff = Self.rateLimitBackoff(attempt: consecutiveRateLimits)
         let backoffMinutes = Int(backoff / 60)
         Self.log.notice("handleRateLimited: backing off \(backoffMinutes, privacy: .public) min")
         lastError = "Rate limited. Retrying in \(backoffMinutes) min."
@@ -387,14 +363,14 @@ final class AppState: ObservableObject {
     }
 
     private func handleUnauthorized() async {
-        Self.log.notice("handleUnauthorized: 401 received, attempting silent refresh")
+        Self.log.notice("handleUnauthorized: 401 received, re-reading the keychain item")
         do {
-            try await refreshTokenAndFetch()
-            Self.log.notice("handleUnauthorized: refresh succeeded")
+            try await rereadCredentialsAndFetch()
+            Self.log.notice("handleUnauthorized: re-read succeeded")
         } catch {
             // Silent read failed (ACL wiped by Claude Code token rotation).
             // Show reconnect prompt instead of a vague error.
-            Self.log.error("handleUnauthorized: refresh failed — triggering needsReconnect")
+            Self.log.error("handleUnauthorized: re-read failed — triggering needsReconnect")
             needsReconnect = true
             lastError = nil
             stopUsagePolling()
@@ -772,9 +748,11 @@ final class AppState: ObservableObject {
         let closedDays = await LiveTranscriptCache.shared.closedDayRollups()
         let updated = DailyRollup.merging(closedDays, into: rollups)
 
-        guard updated.count != rollups.count else { return }
-        rollups = updated
-        saveHistory()
+        if updated.count != rollups.count {
+            rollups = updated
+            saveHistory()
+        }
+        await LiveTranscriptCache.shared.pruneDeletedFiles(coveredBy: Set(updated.keys))
     }
 
     /// Rollups as pretty-printed JSON, for the Settings export action.

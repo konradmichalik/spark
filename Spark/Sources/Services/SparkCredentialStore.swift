@@ -7,8 +7,6 @@ struct SparkCredentialStore: Codable, Equatable {
     var longLivedToken: String?
     var oauthToken: String?
     var accountTier: String?
-    var refreshToken: String?
-    var tokenExpiresAt: Double?
 
     static let empty = SparkCredentialStore()
 
@@ -17,15 +15,11 @@ struct SparkCredentialStore: Codable, Equatable {
     init(
         longLivedToken: String? = nil,
         oauthToken: String? = nil,
-        accountTier: String? = nil,
-        refreshToken: String? = nil,
-        tokenExpiresAt: Double? = nil
+        accountTier: String? = nil
     ) {
         self.longLivedToken = longLivedToken
         self.oauthToken = oauthToken
         self.accountTier = accountTier
-        self.refreshToken = refreshToken
-        self.tokenExpiresAt = tokenExpiresAt
     }
 
     init?(jsonData: Data) {
@@ -43,16 +37,12 @@ struct SparkCredentialStore: Codable, Equatable {
     static func fromLegacy(
         longLivedToken: String?,
         oauthToken: String?,
-        accountTier: String?,
-        refreshToken: String?,
-        tokenExpiresAtRaw: String?
+        accountTier: String?
     ) -> SparkCredentialStore {
         SparkCredentialStore(
             longLivedToken: longLivedToken,
             oauthToken: oauthToken,
-            accountTier: accountTier,
-            refreshToken: refreshToken,
-            tokenExpiresAt: tokenExpiresAtRaw.flatMap(Double.init)
+            accountTier: accountTier
         )
     }
 }

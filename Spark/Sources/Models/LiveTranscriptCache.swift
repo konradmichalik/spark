@@ -18,7 +18,7 @@ enum TranscriptCachePersistence {
 
     static func save(_ store: TranscriptCacheStore, to url: URL = defaultFileURL) {
         if let data = try? JSONEncoder().encode(store) {
-            try? data.write(to: url)
+            try? data.write(to: url, options: .atomic)
         }
     }
 }
@@ -30,22 +30,29 @@ enum TranscriptCachePersistence {
 actor LiveTranscriptCache {
     static let shared = LiveTranscriptCache()
 
+    private let fileURL: URL
     private var store: TranscriptCacheStore?
+    private var didPruneDeletedFiles = false
     /// The baseline changes only when `aggregate` parsed something or the 15-minute window
     /// turned over, so the active-sessions ticker does not merge and sort every file again.
     private var cachedBaseline: (window: Int, baseline: BurnRateBaseline)?
+
+    init(fileURL: URL = TranscriptCachePersistence.defaultFileURL) {
+        self.fileURL = fileURL
+    }
 
     /// Whether the next `aggregate` has to parse every transcript: nothing cached yet, or the
     /// cache was dropped for a schema change. Keeps what it loaded, so `aggregate` doesn't load
     /// it a second time.
     func needsFullScan() -> Bool {
-        let current = store ?? TranscriptCachePersistence.load()
+        let current = store ?? TranscriptCachePersistence.load(from: fileURL)
         store = current
         return current.files.isEmpty
     }
 
     func aggregate(claudeDirs: [URL], cutoff: Date?, upperCutoff: Date? = nil) -> TranscriptTotals {
-        var current = store ?? TranscriptCachePersistence.load()
+        var current = store ?? TranscriptCachePersistence.load(from: fileURL)
+        let before = current
         var combined = TranscriptTotals()
 
         for claudeDir in claudeDirs {
@@ -74,8 +81,26 @@ actor LiveTranscriptCache {
 
         store = current
         cachedBaseline = nil
-        TranscriptCachePersistence.save(current)
+        if current != before {
+            TranscriptCachePersistence.save(current, to: fileURL)
+        }
         return combined
+    }
+
+    /// Removes the entries of deleted transcripts whose days are already permanent rollups, once
+    /// per launch: Claude Code deletes transcripts rarely, so a rescan of the entries on every
+    /// refresh would only cost stat calls.
+    func pruneDeletedFiles(coveredBy rollupDays: Set<String>, now: Date = Date()) {
+        guard !didPruneDeletedFiles else { return }
+        didPruneDeletedFiles = true
+        let current = store ?? TranscriptCachePersistence.load(from: fileURL)
+        let pruned = current.pruningDeletedFiles(coveredBy: rollupDays, now: now) {
+            FileManager.default.fileExists(atPath: $0)
+        }
+        guard pruned != current else { return }
+        store = pruned
+        cachedBaseline = nil
+        TranscriptCachePersistence.save(pruned, to: fileURL)
     }
 
     /// Currently active sessions, derived purely from the cached per-file metadata (`mtime`,
@@ -86,7 +111,7 @@ actor LiveTranscriptCache {
     /// this method's own `now` lets a session's activity *expire* purely from the passage of time,
     /// with no rescan needed.
     func activeSessions(claudeDirs: [URL], now: Date = Date(), window: TimeInterval = ActiveSessionResolver.defaultWindow) -> [ActiveSession] {
-        let current = store ?? TranscriptCachePersistence.load()
+        let current = store ?? TranscriptCachePersistence.load(from: fileURL)
         let projectsDirs = claudeDirs.map { TranscriptCache.resolvedPath($0.appendingPathComponent("projects")) }
         return ActiveSessionResolver.resolve(files: current.files, projectsDirs: projectsDirs, now: now, window: window)
     }
@@ -94,14 +119,14 @@ actor LiveTranscriptCache {
     /// Like `activeSessions`, reads whatever the cache currently holds, so the rate decays with
     /// `now` without a rescan.
     func burnRate(now: Date = Date()) -> BurnRate? {
-        let current = store ?? TranscriptCachePersistence.load()
+        let current = store ?? TranscriptCachePersistence.load(from: fileURL)
         return BurnRate.calculate(files: Array(current.files.values), now: now)
     }
 
     func burnRateBaseline(now: Date = Date()) -> BurnRateBaseline {
         let window = BurnRateBaseline.windowIndex(of: now)
         if let cachedBaseline, cachedBaseline.window == window { return cachedBaseline.baseline }
-        let current = store ?? TranscriptCachePersistence.load()
+        let current = store ?? TranscriptCachePersistence.load(from: fileURL)
         let merged = current.files.values.reduce(into: [Int: Int]()) { $0.merge($1.windowTokens, uniquingKeysWith: +) }
         let baseline = BurnRateBaseline.calculate(windowTokens: merged, now: now)
         cachedBaseline = (window, baseline)
@@ -113,7 +138,7 @@ actor LiveTranscriptCache {
     /// from disk if this is the first call this launch) without triggering a fresh scan; call
     /// `aggregate` first if the cache might be stale.
     func closedDayRollups() -> [String: DayAggregate] {
-        let current = store ?? TranscriptCachePersistence.load()
+        let current = store ?? TranscriptCachePersistence.load(from: fileURL)
         let today = TranscriptCache.dayKey(for: Date())
 
         var merged: [String: DayAggregate] = [:]

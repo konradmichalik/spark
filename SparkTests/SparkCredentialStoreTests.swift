@@ -11,16 +11,12 @@ final class SparkCredentialStoreTests: XCTestCase {
         XCTAssertNil(store.longLivedToken)
         XCTAssertNil(store.oauthToken)
         XCTAssertNil(store.accountTier)
-        XCTAssertNil(store.refreshToken)
-        XCTAssertNil(store.tokenExpiresAt)
     }
 
     func testStoreWithAnyFieldIsNotEmpty() {
         XCTAssertFalse(SparkCredentialStore(longLivedToken: "sk-ant-oat01-x").isEmpty)
         XCTAssertFalse(SparkCredentialStore(oauthToken: "tok").isEmpty)
         XCTAssertFalse(SparkCredentialStore(accountTier: "Max 5x").isEmpty)
-        XCTAssertFalse(SparkCredentialStore(refreshToken: "rt").isEmpty)
-        XCTAssertFalse(SparkCredentialStore(tokenExpiresAt: 123).isEmpty)
     }
 
     // MARK: - JSON round-trip
@@ -29,9 +25,7 @@ final class SparkCredentialStoreTests: XCTestCase {
         let original = SparkCredentialStore(
             longLivedToken: "sk-ant-oat01-llt",
             oauthToken: "sk-ant-oat01-oauth",
-            accountTier: "Max 5x",
-            refreshToken: "sk-ant-ort01-refresh",
-            tokenExpiresAt: 1_780_924_522.5
+            accountTier: "Max 5x"
         )
         let data = try XCTUnwrap(original.jsonData)
         let decoded = try XCTUnwrap(SparkCredentialStore(jsonData: data))
@@ -44,7 +38,6 @@ final class SparkCredentialStoreTests: XCTestCase {
         let decoded = try XCTUnwrap(SparkCredentialStore(jsonData: data))
         XCTAssertEqual(decoded.longLivedToken, "sk-ant-oat01-only")
         XCTAssertNil(decoded.oauthToken)
-        XCTAssertNil(decoded.refreshToken)
         XCTAssertTrue(decoded == original)
     }
 
@@ -58,37 +51,30 @@ final class SparkCredentialStoreTests: XCTestCase {
         let store = SparkCredentialStore.fromLegacy(
             longLivedToken: "sk-ant-oat01-llt",
             oauthToken: "tok",
-            accountTier: "Pro",
-            refreshToken: "rt",
-            tokenExpiresAtRaw: "1780924522.5"
+            accountTier: "Pro"
         )
         XCTAssertEqual(store.longLivedToken, "sk-ant-oat01-llt")
         XCTAssertEqual(store.oauthToken, "tok")
         XCTAssertEqual(store.accountTier, "Pro")
-        XCTAssertEqual(store.refreshToken, "rt")
-        XCTAssertEqual(store.tokenExpiresAt, 1_780_924_522.5)
     }
 
     func testMakeFromLegacyWithNoValuesIsEmpty() {
         let store = SparkCredentialStore.fromLegacy(
             longLivedToken: nil,
             oauthToken: nil,
-            accountTier: nil,
-            refreshToken: nil,
-            tokenExpiresAtRaw: nil
+            accountTier: nil
         )
         XCTAssertTrue(store.isEmpty)
     }
 
-    func testMakeFromLegacyIgnoresUnparsableExpiry() {
-        let store = SparkCredentialStore.fromLegacy(
-            longLivedToken: nil,
-            oauthToken: "tok",
-            accountTier: nil,
-            refreshToken: nil,
-            tokenExpiresAtRaw: "not-a-number"
-        )
+    func testDecodingAnOlderStoreDropsTheRefreshToken() throws {
+        let old = Data("""
+        {"oauthToken": "tok", "refreshToken": "sk-ant-ort01-old", "tokenExpiresAt": 1780924522.5}
+        """.utf8)
+        let store = try XCTUnwrap(SparkCredentialStore(jsonData: old))
+        let reencoded = String(bytes: try XCTUnwrap(store.jsonData), encoding: .utf8) ?? ""
         XCTAssertEqual(store.oauthToken, "tok")
-        XCTAssertNil(store.tokenExpiresAt)
+        XCTAssertFalse(reencoded.contains("refreshToken"))
+        XCTAssertFalse(reencoded.contains("tokenExpiresAt"))
     }
 }
