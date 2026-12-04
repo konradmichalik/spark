@@ -16,13 +16,6 @@ class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDele
         setupContextMenu()
     }
 
-    /// `open spark://…` on the running app also arrives as a reopen. Without a visible window
-    /// (popover closed) SwiftUI answers that by opening the "Usage Report" window instead of
-    /// leaving the popover to the URL handler below.
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        false
-    }
-
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
@@ -164,6 +157,9 @@ struct SparkApp: App {
                 .tooltipHost()
         }
         .windowResizability(.contentMinSize)
+        // By default SwiftUI hands every incoming URL to a window scene and opens it, which put
+        // this window on screen for each `spark://show` instead of the popover.
+        .handlesExternalEvents(matching: [])
     }
 }
 
