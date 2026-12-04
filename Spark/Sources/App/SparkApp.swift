@@ -157,6 +157,9 @@ struct SparkApp: App {
                 .tooltipHost()
         }
         .windowResizability(.contentMinSize)
+        // By default SwiftUI hands every incoming URL to a window scene and opens it, which put
+        // this window on screen for each `spark://show` instead of the popover.
+        .handlesExternalEvents(matching: [])
     }
 }
 
