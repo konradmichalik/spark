@@ -157,6 +157,8 @@ struct SparkApp: App {
                 .tooltipHost()
         }
         .windowResizability(.contentMinSize)
+        // Keeps spark:// URLs from opening this window, `AppDelegate.application(_:open:)` handles them.
+        .handlesExternalEvents(matching: [])
     }
 }
 
