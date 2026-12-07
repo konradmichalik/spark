@@ -12,6 +12,8 @@ enum KeychainService {
     /// macOS password prompt per field after each update. Consolidating to a single
     /// entry caps that at a single prompt.
     private static let storeAccount = "spark-store"
+    private static let claudeCodeService = "Claude Code-credentials"
+    private static let tierDefaultsKey = "accountTier"
 
     /// Legacy per-field accounts, migrated into `storeAccount` on first launch.
     static let longLivedTokenAccount = "long-lived-token"
@@ -45,39 +47,21 @@ enum KeychainService {
         update { $0.longLivedToken = nil }
     }
 
-    // MARK: - Cached Claude Code credentials (Spark's own copy, no prompt to read)
+    // MARK: - Account tier (not a secret, so it lives in UserDefaults)
 
-    @MainActor
-    static func saveOAuthToken(_ token: String) {
-        update { $0.oauthToken = token }
+    static func saveAccountTier(_ tier: AccountTier) {
+        UserDefaults.standard.set(tier.displayName, forKey: tierDefaultsKey)
     }
 
-    static func readCachedOAuthToken() -> String? {
-        loadStore().oauthToken
+    static func readAccountTierName() -> String? {
+        UserDefaults.standard.string(forKey: tierDefaultsKey)
     }
 
-    /// Cache Claude Code credentials in Spark's own keychain entry (no password prompt on read).
-    @MainActor
-    static func cacheCredentials(_ credentials: ClaudeCredentials) {
-        update { store in
-            store.oauthToken = credentials.accessToken
-            store.accountTier = credentials.accountTier.displayName
-        }
-    }
-
-    /// Read cached account tier display name from Spark's own keychain entry.
-    static func readCachedTierName() -> String? {
-        loadStore().accountTier
-    }
-
-    /// Clear all credential material a logout removes (token, tier, long-lived token) so no stale secret survives an account switch or logout.
+    /// Clear all credential material a logout removes (tier, long-lived token) so no stale secret survives an account switch or logout.
     @MainActor
     static func clearForLogout() {
-        update { store in
-            store.oauthToken = nil
-            store.accountTier = nil
-            store.longLivedToken = nil
-        }
+        UserDefaults.standard.removeObject(forKey: tierDefaultsKey)
+        update { $0.longLivedToken = nil }
     }
 
     // MARK: - Consolidated store I/O
@@ -90,26 +74,30 @@ enum KeychainService {
     ///   the current build — a single "Allow" then keeps every later launch silent.
     /// - No consolidated entry yet: legacy fields are read once (may prompt per field,
     ///   one time only), written as one entry, and the legacy entries deleted.
+    ///
+    /// Either way the cached Claude Code token is dropped and the tier moves to
+    /// UserDefaults. An entry that held nothing else is deleted.
     @MainActor
     static func migrateAndRebindStore() {
         if let existing = readRawStore() {
             log.notice("store: rebinding ACL to current build signature")
-            writeStore(existing)
+            writeStore(movingTierOut(of: existing))
             return
         }
 
         log.notice("store: migrating legacy per-field entries")
-        let migrated = SparkCredentialStore.fromLegacy(
+        let legacy = SparkCredentialStore.fromLegacy(
             longLivedToken: readLegacy(longLivedTokenAccount),
             oauthToken: readLegacy(legacyOAuthAccount),
             accountTier: readLegacy(legacyTierAccount)
         )
 
-        guard !migrated.isEmpty else {
+        guard !legacy.isEmpty else {
             log.info("store: nothing to migrate")
             return
         }
 
+        let migrated = movingTierOut(of: legacy)
         guard writeStore(migrated) else {
             log.error("store: migration write failed; keeping legacy entries intact")
             return
@@ -117,6 +105,23 @@ enum KeychainService {
         [longLivedTokenAccount, legacyOAuthAccount, legacyTierAccount,
          legacyRefreshAccount, legacyExpiresAtAccount].forEach { delete(account: $0) }
         log.notice("store: migration complete")
+    }
+
+    /// Spark no longer keeps its own copy of the Claude Code token (see `readClaudeCodeCredentials`)
+    /// and the tier is not a secret. Returns the store without both, and the tier to keep.
+    static func withoutClaudeCodeCache(_ store: SparkCredentialStore) -> (store: SparkCredentialStore, tier: String?) {
+        var stripped = store
+        stripped.oauthToken = nil
+        stripped.accountTier = nil
+        return (stripped, store.accountTier)
+    }
+
+    private static func movingTierOut(of store: SparkCredentialStore) -> SparkCredentialStore {
+        let result = withoutClaudeCodeCache(store)
+        if let tier = result.tier, readAccountTierName() == nil {
+            UserDefaults.standard.set(tier, forKey: tierDefaultsKey)
+        }
+        return result.store
     }
 
     private static func loadStore() -> SparkCredentialStore {
@@ -205,46 +210,76 @@ enum KeychainService {
 
     // MARK: - Claude Code CLI credentials (separate keychain, owned by Claude Code)
 
-    /// Read Claude Code CLI credentials from Keychain
-    /// - Parameter silent: When `true`, suppresses the macOS password prompt.
-    ///   Use `silent: true` for background/polling reads, `false` for user-initiated actions.
-    static func readClaudeCodeCredentials(silent: Bool = false) -> ClaudeCredentials? {
-        let mode = silent ? "silent" : "prompted"
-        log.notice("readClaudeCode(\(mode, privacy: .public)): reading credentials")
+    /// Claude Code rewrites the item with `/usr/bin/security` on every token refresh, so the item trusts
+    /// only that tool. An in-process `SecItemCopyMatching` asks for the login password after each refresh.
+    static func readClaudeCodeCredentials() -> ClaudeCredentials? {
+        log.notice("readClaudeCode: reading credentials")
 
-        var query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: "Claude Code-credentials" as CFString,
-            kSecReturnData: true,
-            kSecMatchLimit: kSecMatchLimitOne
-        ]
-
-        if silent {
-            query[kSecUseAuthenticationUI] = kSecUseAuthenticationUISkip
-        }
-
-        var result: AnyObject?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-
-        guard status == errSecSuccess else {
-            log.error("readClaudeCode(\(mode, privacy: .public)): keychain read failed (OSStatus \(status))")
+        guard let data = runTool(
+            at: "/usr/bin/security",
+            arguments: ["find-generic-password", "-s", claudeCodeService, "-w"],
+            timeout: 5
+        ) else {
+            log.error("readClaudeCode: read failed")
             return nil
         }
 
-        guard let data = result as? Data, let credentials = ClaudeCredentials(jsonData: data) else {
-            log.error("readClaudeCode(\(mode, privacy: .public)): keychain entry found but token missing or invalid")
+        guard let credentials = ClaudeCredentials(jsonData: data) else {
+            log.error("readClaudeCode: entry found but token missing or invalid")
             return nil
         }
 
-        log.notice(
-            "readClaudeCode(\(mode, privacy: .public)): success (tier: \(credentials.subscriptionType ?? "unknown", privacy: .public))"
-        )
+        log.notice("readClaudeCode: success (tier: \(credentials.subscriptionType ?? "unknown", privacy: .public))")
         return credentials
     }
 
-    /// Convenience: read just the token
-    static func readClaudeCodeToken() -> String? {
-        readClaudeCodeCredentials()?.accessToken
+    /// Runs a tool and returns its stdout, or nil when it cannot start, exits non-zero or runs past `timeout`.
+    static func runTool(at path: String, arguments: [String], timeout: TimeInterval) -> Data? {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: path)
+        process.arguments = arguments
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+
+        let exited = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in exited.signal() }
+        do {
+            try process.run()
+        } catch {
+            log.error("runTool(\(path, privacy: .public)): could not start")
+            return nil
+        }
+        // Drained while the tool runs: it blocks on a full pipe (about 64 KB) and would never exit.
+        let drain = PipeDrain(output.fileHandleForReading)
+
+        guard exited.wait(timeout: .now() + timeout) == .success else {
+            if process.isRunning { process.terminate() }
+            log.error("runTool(\(path, privacy: .public)): timed out")
+            return nil
+        }
+        guard process.terminationStatus == 0 else {
+            log.error("runTool(\(path, privacy: .public)): exit status \(process.terminationStatus)")
+            return nil
+        }
+        return drain.data(timeout: 1)
+    }
+}
+
+private final class PipeDrain: @unchecked Sendable {
+    private var collected = Data()
+    private let finished = DispatchGroup()
+
+    init(_ handle: FileHandle) {
+        finished.enter()
+        DispatchQueue.global().async { [self] in
+            collected = handle.readDataToEndOfFile()
+            finished.leave()
+        }
+    }
+
+    func data(timeout: TimeInterval) -> Data? {
+        finished.wait(timeout: .now() + timeout) == .success ? collected : nil
     }
 }
 

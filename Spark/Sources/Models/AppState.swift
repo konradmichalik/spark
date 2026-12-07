@@ -148,7 +148,6 @@ final class AppState: ObservableObject {
         oauthToken = token
         authMethod = .claudeCode
         isAuthenticated = true
-        KeychainService.saveOAuthToken(token)
         Task { await fetchUsage() }
     }
 
@@ -165,7 +164,7 @@ final class AppState: ObservableObject {
     }
 
     /// Store a long-lived token (from `claude setup-token`) and switch auth mode.
-    /// Bypasses the Claude Code keychain entirely — no macOS password prompts.
+    /// Bypasses the Claude Code keychain item entirely.
     func setLongLivedToken(_ token: String) -> Bool {
         guard let cleaned = KeychainService.cleanedLongLivedToken(token) else {
             Self.log.error("setLongLivedToken: rejected (invalid format)")
@@ -192,21 +191,25 @@ final class AppState: ObservableObject {
     }
 
     func loadCredentials() -> Bool {
-        Self.log.notice("loadCredentials: reading Claude Code keychain (prompted)")
+        Self.log.notice("loadCredentials: reading Claude Code keychain")
         guard let credentials = KeychainService.readClaudeCodeCredentials() else {
             Self.log.error("loadCredentials: no credentials found")
             return false
         }
+        applyClaudeCodeCredentials(credentials)
+        return true
+    }
+
+    private func applyClaudeCodeCredentials(_ credentials: ClaudeCredentials) {
         accountTier = credentials.accountTier
-        KeychainService.cacheCredentials(credentials)
+        KeychainService.saveAccountTier(credentials.accountTier)
         needsReconnect = false
         stopReconnectReminder()
         setAuthenticated(token: credentials.accessToken)
         Self.log.notice("loadCredentials: authenticated (tier: \(credentials.accountTier.displayName, privacy: .public))")
-        return true
     }
 
-    /// Re-read Claude Code credentials (prompted). Call from UI when user taps "Reconnect".
+    /// Re-read Claude Code credentials. Call from UI when user taps "Reconnect".
     func reconnect() {
         Self.log.notice("reconnect: user-initiated reconnect")
         _ = loadCredentials()
@@ -215,9 +218,8 @@ final class AppState: ObservableObject {
     private func tryAutoLogin() {
         Self.log.notice("tryAutoLogin: starting")
 
-        // Migrate legacy per-field keychain entries into the single consolidated entry
-        // and rebind its ACL to the current build — caps password prompts at one and
-        // keeps later launches silent. Must run before any other keychain read below.
+        // Migrate legacy per-field entries into Spark's own store, rebind its ACL to the
+        // current build and drop what moved out of it. Must run before any other store read below.
         KeychainService.migrateAndRebindStore()
 
         // Long-lived token wins — bypasses Claude Code keychain entirely
@@ -226,40 +228,22 @@ final class AppState: ObservableObject {
             oauthToken = longLived
             authMethod = .longLivedToken
             isAuthenticated = true
-            if let tierName = KeychainService.readCachedTierName() {
+            if let tierName = KeychainService.readAccountTierName() {
                 accountTier = AccountTier(displayName: tierName)
             }
             Task { await fetchUsage() }
             return
         }
 
-        // Try saved token first (our own Keychain entry — no password prompt)
-        if let token = KeychainService.readCachedOAuthToken(), !token.isEmpty {
-            Self.log.info("tryAutoLogin: cached token found")
-            oauthToken = token
-            authMethod = .claudeCode
-            isAuthenticated = true
-
-            // Restore cached tier from Spark's own Keychain (no prompt)
-            if let tierName = KeychainService.readCachedTierName() {
-                accountTier = AccountTier(displayName: tierName)
-                Self.log.info("tryAutoLogin: cached tier restored (\(tierName, privacy: .public))")
-            } else if let credentials = KeychainService.readClaudeCodeCredentials() {
-                // No cached tier yet — read from Claude Code Keychain (may prompt once)
-                accountTier = credentials.accountTier
-                KeychainService.cacheCredentials(credentials)
-                Self.log.info("tryAutoLogin: tier fetched from Claude Code keychain")
-            } else {
-                Self.log.info("tryAutoLogin: no tier available, using cached token only")
+        Self.log.info("tryAutoLogin: no long-lived token, reading Claude Code keychain")
+        // Off the main actor so a stuck `security` cannot freeze the menu bar for its whole timeout.
+        Task {
+            guard let credentials = await Task.detached(operation: { KeychainService.readClaudeCodeCredentials() }).value else {
+                Self.log.error("tryAutoLogin: no Claude Code credentials found")
+                return
             }
-
-            Task { await fetchUsage() }
-            return
+            applyClaudeCodeCredentials(credentials)
         }
-
-        Self.log.info("tryAutoLogin: no cached token, falling back to Claude Code keychain")
-        // No saved token — try Claude Code Keychain (single read, may prompt once)
-        _ = loadCredentials()
     }
 
     // MARK: - Usage Polling
@@ -313,16 +297,16 @@ final class AppState: ObservableObject {
     /// token itself: refresh tokens are single use, so doing it here would sign the CLI out.
     private func rereadCredentialsAndFetch() async throws {
         guard let credentials = await Task.detached(operation: {
-            KeychainService.readClaudeCodeCredentials(silent: true)
+            KeychainService.readClaudeCodeCredentials()
         }).value else {
-            Self.log.error("rereadCredentialsAndFetch: silent read failed, no credentials")
+            Self.log.error("rereadCredentialsAndFetch: read failed, no credentials")
             throw UsageClient.ClientError.unauthorized
         }
         let tokenChanged = credentials.accessToken != oauthToken
         Self.log.notice("rereadCredentialsAndFetch: token \(tokenChanged ? "changed" : "unchanged", privacy: .public)")
         oauthToken = credentials.accessToken
         accountTier = credentials.accountTier
-        KeychainService.cacheCredentials(credentials)
+        KeychainService.saveAccountTier(credentials.accountTier)
         try await fetchUsageAndApply(token: credentials.accessToken)
     }
 
