@@ -22,7 +22,7 @@ The rules behind these screens are in [rules.md](rules.md). The previews are exp
 | 6 | Statistics | Period switch, four Doto tiles including API cost, top projects | <a href="screens/06-statistics.png"><img src="screens/06-statistics.png" width="140" alt="Board 6"></a> |
 | 7 | All Limits, Claude (now "More limits": model weeks only, see rules.md) | Plan line, every limit as a dot bar, warning and critical examples | <a href="screens/07-all-limits-claude.png"><img src="screens/07-all-limits-claude.png" width="140" alt="Board 7"></a> |
 | 8 | All Limits, Codex (now "More limits": extra windows and credits only) | The same screen with Codex's two windows | <a href="screens/08-all-limits-codex.png"><img src="screens/08-all-limits-codex.png" width="140" alt="Board 8"></a> |
-| 9 | Not connected | Empty state with one primary and one secondary action | <a href="screens/09-not-connected.png"><img src="screens/09-not-connected.png" width="140" alt="Board 9"></a> |
+| 9 | Not connected | Empty state with one primary and one secondary action; after an update the primary action unlocks the keychain instead | <a href="screens/09-not-connected.png"><img src="screens/09-not-connected.png" width="140" alt="Board 9"></a> |
 
 ## Windows and system surfaces
 

@@ -38,8 +38,11 @@ enum KeychainService {
         update { $0.longLivedToken = cleaned }
     }
 
-    static func readLongLivedToken() -> String? {
-        loadStore().longLivedToken
+    /// Never shows the password dialog. `locked` means macOS would have asked, so the token is unknown.
+    static func readLongLivedTokenWithoutPrompt() -> (token: String?, locked: Bool) {
+        let item = readItem(account: storeAccount, allowPrompt: false)
+        let token = item.data.flatMap(SparkCredentialStore.init(jsonData:))?.longLivedToken
+        return (token, item.outcome == .locked)
     }
 
     @MainActor
@@ -76,39 +79,46 @@ enum KeychainService {
     ///
     /// - Existing consolidated entry: re-saved (delete + add) so its ACL is bound to
     ///   the current build — a single "Allow" then keeps every later launch silent.
-    /// - No consolidated entry yet: legacy fields are read once (may prompt per field,
-    ///   one time only), written as one entry, and the legacy entries deleted.
+    /// - No consolidated entry yet: legacy fields are read once, written as one entry,
+    ///   and the legacy entries deleted.
     ///
     /// Either way the cached Claude Code token is dropped and the tier moves to
     /// UserDefaults. An entry that held nothing else is deleted.
+    ///
+    /// With `allowPrompt` false nothing may ask for the login password. Returns false when macOS
+    /// would have asked (or the user declined), leaving every entry untouched.
     @MainActor
-    static func migrateAndRebindStore() {
-        if let existing = readRawStore() {
+    @discardableResult
+    static func migrateAndRebindStore(allowPrompt: Bool) -> Bool {
+        let stored = readItem(account: storeAccount, allowPrompt: allowPrompt)
+        if stored.outcome == .locked { return false }
+        if let data = stored.data, let existing = SparkCredentialStore(jsonData: data) {
             log.notice("store: rebinding ACL to current build signature")
             writeStore(movingTierOut(of: existing))
-            return
+            return true
         }
 
+        let reads = [longLivedTokenAccount, legacyOAuthAccount, legacyTierAccount]
+            .map { readItem(account: $0, allowPrompt: allowPrompt) }
+        if reads.contains(where: { $0.outcome == .locked }) { return false }
+
         log.notice("store: migrating legacy per-field entries")
-        let legacy = SparkCredentialStore.fromLegacy(
-            longLivedToken: readLegacy(longLivedTokenAccount),
-            oauthToken: readLegacy(legacyOAuthAccount),
-            accountTier: readLegacy(legacyTierAccount)
-        )
+        let text = reads.map { $0.data.flatMap { String(data: $0, encoding: .utf8) } }
+        let legacy = SparkCredentialStore.fromLegacy(longLivedToken: text[0], oauthToken: text[1], accountTier: text[2])
 
         guard !legacy.isEmpty else {
             log.info("store: nothing to migrate")
-            return
+            return true
         }
 
-        let migrated = movingTierOut(of: legacy)
-        guard writeStore(migrated) else {
+        guard writeStore(movingTierOut(of: legacy)) else {
             log.error("store: migration write failed; keeping legacy entries intact")
-            return
+            return true
         }
         [longLivedTokenAccount, legacyOAuthAccount, legacyTierAccount,
          legacyRefreshAccount, legacyExpiresAtAccount].forEach { delete(account: $0) }
         log.notice("store: migration complete")
+        return true
     }
 
     /// Spark no longer keeps its own copy of the Claude Code token (see `readClaudeCodeCredentials`)
@@ -142,7 +152,7 @@ enum KeychainService {
     }
 
     private static func readRawStore() -> SparkCredentialStore? {
-        guard let data = readData(account: storeAccount) else { return nil }
+        guard let data = readItem(account: storeAccount, allowPrompt: true).data else { return nil }
         return SparkCredentialStore(jsonData: data)
     }
 
@@ -181,25 +191,41 @@ enum KeychainService {
         return false
     }
 
-    private static func readData(account: String) -> Data? {
-        let query: [CFString: Any] = [
+    enum ReadOutcome: Equatable {
+        case found, missing
+        /// macOS would ask for the login password (or the user declined).
+        case locked
+    }
+
+    static func readOutcome(forStatus status: OSStatus) -> ReadOutcome {
+        switch status {
+        case errSecSuccess: .found
+        case errSecInteractionNotAllowed, errSecAuthFailed, errSecUserCanceled: .locked
+        default: .missing
+        }
+    }
+
+    private static func readItem(account: String, allowPrompt: Bool) -> (data: Data?, outcome: ReadOutcome) {
+        var query: [CFString: Any] = [
             kSecClass: kSecClassGenericPassword,
             kSecAttrService: service,
             kSecAttrAccount: account,
             kSecReturnData: true,
             kSecMatchLimit: kSecMatchLimitOne
         ]
+        if !allowPrompt {
+            // `Skip` would hide a protected item as if it did not exist. `Fail` reports it as errSecInteractionNotAllowed
+            // (SecItem.h), which is what tells a locked entry from a missing one. Deprecated since macOS 11.
+            query[kSecUseAuthenticationUI] = kSecUseAuthenticationUIFail
+        }
         var result: AnyObject?
         let status = SecItemCopyMatching(query as CFDictionary, &result)
-        guard status == errSecSuccess, let data = result as? Data else {
-            log.debug("read(\(account, privacy: .public)): no entry (OSStatus \(status))")
-            return nil
+        let outcome = readOutcome(forStatus: status)
+        log.debug("read(\(account, privacy: .public)): \(String(describing: outcome), privacy: .public) (OSStatus \(status))")
+        if outcome == .found, let data = result as? Data {
+            return (data, .found)
         }
-        return data
-    }
-
-    private static func readLegacy(_ account: String) -> String? {
-        readData(account: account).flatMap { String(data: $0, encoding: .utf8) }
+        return (nil, outcome == .found ? .missing : outcome)
     }
 
     private static func delete(account: String) {

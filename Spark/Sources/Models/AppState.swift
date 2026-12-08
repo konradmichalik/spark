@@ -22,6 +22,9 @@ final class AppState: ObservableObject {
     @Published private(set) var isRateLimited = false
     @Published var isAuthenticated = false
     @Published var needsReconnect = false
+    /// Spark's own Keychain entry needs the login password, and nothing else connected. Only a click opens the dialog.
+    @Published var keychainLocked = false
+    private var storeLocked = false
     @Published var authMethod: AuthMethod = .none
     @Published var accountTier: AccountTier = .free
     var monthlyPlanPrice: Double? { PlanPrice.monthly(setting: planPrice, tier: accountTier) }
@@ -155,6 +158,7 @@ final class AppState: ObservableObject {
         oauthToken = nil
         isAuthenticated = false
         needsReconnect = false
+        keychainLocked = false
         authMethod = .none
         accountTier = .free
         usageData = .empty
@@ -220,19 +224,36 @@ final class AppState: ObservableObject {
 
         // Migrate legacy per-field entries into Spark's own store, rebind its ACL to the
         // current build and drop what moved out of it. Must run before any other store read below.
-        KeychainService.migrateAndRebindStore()
+        // Without the dialog: a locked store waits for a click on the unlock state.
+        storeLocked = !KeychainService.migrateAndRebindStore(allowPrompt: false)
+        signIn()
+    }
 
-        // Long-lived token wins — bypasses Claude Code keychain entirely
-        if let longLived = KeychainService.readLongLivedToken(), !longLived.isEmpty {
-            Self.log.notice("tryAutoLogin: long-lived token found, using it")
-            oauthToken = longLived
-            authMethod = .longLivedToken
-            isAuthenticated = true
-            if let tierName = KeychainService.readAccountTierName() {
-                accountTier = AccountTier(displayName: tierName)
+    /// Asks for the login password, then signs in the same way a launch does. Declining leaves the unlock state.
+    func unlockKeychain() {
+        guard KeychainService.migrateAndRebindStore(allowPrompt: true) else { return }
+        storeLocked = false
+        keychainLocked = false
+        signIn()
+    }
+
+    private func signIn() {
+        // Long-lived token wins — bypasses Claude Code keychain entirely. Read without the dialog: after
+        // the migration or an unlock the entry is bound to this build, so a prompt here means it is locked.
+        if !storeLocked {
+            let stored = KeychainService.readLongLivedTokenWithoutPrompt()
+            storeLocked = stored.locked
+            if let longLived = stored.token, !longLived.isEmpty {
+                Self.log.notice("tryAutoLogin: long-lived token found, using it")
+                oauthToken = longLived
+                authMethod = .longLivedToken
+                isAuthenticated = true
+                if let tierName = KeychainService.readAccountTierName() {
+                    accountTier = AccountTier(displayName: tierName)
+                }
+                Task { await fetchUsage() }
+                return
             }
-            Task { await fetchUsage() }
-            return
         }
 
         Self.log.info("tryAutoLogin: no long-lived token, reading Claude Code keychain")
@@ -240,6 +261,7 @@ final class AppState: ObservableObject {
         Task {
             guard let credentials = await Task.detached(operation: { KeychainService.readClaudeCodeCredentials() }).value else {
                 Self.log.error("tryAutoLogin: no Claude Code credentials found")
+                keychainLocked = storeLocked && !isAuthenticated
                 return
             }
             // Something else connected meanwhile, for example a long-lived token saved in Settings.

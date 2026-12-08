@@ -4,10 +4,25 @@ import SwiftUI
 /// Claude when Spark has no sign-in (board 9): an empty dot ring with a link icon, one
 /// sentence, loading the sign-in from the keychain as the primary action and the long-lived
 /// token in Settings as the secondary one. Other providers stay usable in their tabs.
+/// After an update macOS may lock Spark's own keychain entry: the same screen then offers
+/// the unlock as the primary action, so the password dialog only ever follows a click.
 struct NotConnectedScreen: View {
     @EnvironmentObject var state: AppState
 
     @State private var loadFailed = false
+
+    private var title: String {
+        state.keychainLocked ? "Keychain is locked" : "Claude Code is not connected"
+    }
+
+    private var message: String {
+        if state.keychainLocked {
+            return "After an update macOS asks for your login password once to open the sign-in Spark saved."
+        }
+        return loadFailed
+            ? "No Claude Code sign-in found in the keychain. Sign in with claude, then try again."
+            : "Spark reads the sign-in that Claude Code stores in the keychain."
+    }
 
     var body: some View {
         VStack(spacing: 14) {
@@ -18,22 +33,24 @@ struct NotConnectedScreen: View {
             .frame(width: 120, height: 120)
             .accessibilityHidden(true)
             VStack(spacing: 6) {
-                Text("Claude Code is not connected")
+                Text(title)
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Text(loadFailed
-                    ? "No Claude Code sign-in found in the keychain. Sign in with claude, then try again."
-                    : "Spark reads the sign-in that Claude Code stores in the keychain.")
+                Text(message)
                     .font(.system(size: 12))
                     .foregroundStyle(Theme.inkSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button {
-                loadFailed = !state.loadCredentials()
+                if state.keychainLocked {
+                    state.unlockKeychain()
+                } else {
+                    loadFailed = !state.loadCredentials()
+                }
             } label: {
-                Text("Load from keychain")
+                Text(state.keychainLocked ? "Unlock keychain" : "Load from keychain")
                     .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(Theme.paper)
                     .padding(.horizontal, 16)
@@ -43,6 +60,7 @@ struct NotConnectedScreen: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.defaultAction)
+            .accessibilityHint(state.keychainLocked ? "Asks for your login password" : "")
             SettingsLink {
                 Text("Use a long-lived token")
                     .font(.system(size: 12))
