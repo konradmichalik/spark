@@ -309,7 +309,8 @@ final class AppState: ObservableObject {
         } catch let error as UsageClient.ClientError {
             switch error {
             case .rateLimited:
-                handleRateLimited()
+                // A 429 for a session that is gone must not start a backoff the next sign-in would run into.
+                if oauthToken == token { handleRateLimited() }
             case .unauthorized:
                 await handleUnauthorized()
             default:
