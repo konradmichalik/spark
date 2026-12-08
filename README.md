@@ -79,7 +79,7 @@ claude auth login
 <!-- -->
 
 > [!NOTE]
-> Spark reads the OAuth token stored by Claude Code CLI in the macOS Keychain through `/usr/bin/security`, the tool Claude Code itself uses to write it: no browser session cookies, no web scraping, no extra setup beyond a working `claude auth login`. macOS should not ask for your login password when Claude Code renews its sign-in. Spark never refreshes the token itself, so it cannot sign Claude Code out. A long-lived token from `claude setup-token` (**Settings → Connections**) is kept in Spark's own Keychain entry, which macOS may ask about once after an update.
+> Spark reads the OAuth token stored by Claude Code CLI in the macOS Keychain through `/usr/bin/security`, the tool Claude Code itself uses to write it: no browser session cookies, no web scraping, no extra setup beyond a working `claude auth login`. macOS should not ask for your login password when Claude Code renews its sign-in. Spark never refreshes the token itself, so it cannot sign Claude Code out. A long-lived token from `claude setup-token` (**Settings → Connections**) is kept in Spark's own Keychain entry. After an update macOS may lock it, and Spark then offers **Unlock keychain** instead of showing a password dialog at launch.
 
 ### Codex
 

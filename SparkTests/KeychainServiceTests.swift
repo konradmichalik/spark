@@ -27,6 +27,18 @@ final class KeychainServiceTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(start), 3)
     }
 
+    func testReadOutcomeTellsALockedItemFromAMissingOne() {
+        XCTAssertEqual(KeychainService.readOutcome(forStatus: errSecSuccess), .found)
+        XCTAssertEqual(KeychainService.readOutcome(forStatus: errSecItemNotFound), .missing)
+        XCTAssertEqual(KeychainService.readOutcome(forStatus: errSecInteractionNotAllowed), .locked)
+        XCTAssertEqual(KeychainService.readOutcome(forStatus: errSecAuthFailed), .locked)
+        XCTAssertEqual(KeychainService.readOutcome(forStatus: errSecUserCanceled), .locked)
+    }
+
+    func testReadOutcomeTreatsAnyOtherFailureAsMissing() {
+        XCTAssertEqual(KeychainService.readOutcome(forStatus: errSecParam), .missing)
+    }
+
     func testStrippingDropsCachedTokenAndHandsOverTier() {
         let store = SparkCredentialStore(longLivedToken: "sk-ant-oat01-x", oauthToken: "cached", accountTier: "Max")
         let result = KeychainService.withoutClaudeCodeCache(store)
