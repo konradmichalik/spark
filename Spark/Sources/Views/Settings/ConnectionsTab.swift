@@ -69,7 +69,7 @@ struct ClaudeConnectionCard: View {
             }
             if state.needsReconnect, state.authMethod != .longLivedToken {
                 SettingsDivider()
-                notice("Spark could not read the Claude Code sign-in. A long-lived token from claude setup-token avoids that (see below).")
+                notice("Spark lost the connection to Claude. A long-lived token from claude setup-token avoids that (see below).")
             }
             if !state.isAuthenticated {
                 SettingsDivider()

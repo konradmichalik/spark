@@ -58,10 +58,14 @@ enum KeychainService {
     }
 
     /// Clear all credential material a logout removes (tier, long-lived token) so no stale secret survives an account switch or logout.
+    /// The token copy of an older version is dropped too, in case the migration never got to run.
     @MainActor
     static func clearForLogout() {
         UserDefaults.standard.removeObject(forKey: tierDefaultsKey)
-        update { $0.longLivedToken = nil }
+        update { store in
+            store = withoutClaudeCodeCache(store).store
+            store.longLivedToken = nil
+        }
     }
 
     // MARK: - Consolidated store I/O

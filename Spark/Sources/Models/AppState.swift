@@ -242,6 +242,8 @@ final class AppState: ObservableObject {
                 Self.log.error("tryAutoLogin: no Claude Code credentials found")
                 return
             }
+            // Something else connected meanwhile, for example a long-lived token saved in Settings.
+            guard !isAuthenticated else { return }
             applyClaudeCodeCredentials(credentials)
         }
     }
