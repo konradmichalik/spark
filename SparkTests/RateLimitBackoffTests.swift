@@ -10,4 +10,11 @@ final class RateLimitBackoffTests: XCTestCase {
     func testTreatsNonPositiveAttemptsAsTheFirst() {
         XCTAssertEqual(AppState.rateLimitBackoff(attempt: 0), 600)
     }
+
+    func testBacksOffUntilTheRetryDate() {
+        let now = Date()
+        XCTAssertTrue(AppState.isBackingOff(retryNotBefore: now.addingTimeInterval(60), now: now))
+        XCTAssertFalse(AppState.isBackingOff(retryNotBefore: now, now: now))
+        XCTAssertFalse(AppState.isBackingOff(retryNotBefore: nil, now: now))
+    }
 }
