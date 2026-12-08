@@ -110,6 +110,7 @@ final class AppState: ObservableObject {
     private var previousUtilization: Double = 0
     private var idleTicks: Int = 0
     private var consecutiveRateLimits: Int = 0
+    private var retryNotBefore: Date?
     private let maxHistoryEntries = 8640 // ~30 days at 5-min intervals
 
     private var fileWatcher: TranscriptFileWatcher?
@@ -163,6 +164,9 @@ final class AppState: ObservableObject {
         accountTier = .free
         usageData = .empty
         KeychainService.clearForLogout()
+        // The next sign-in must fetch at once, nothing else would restart the stopped timer.
+        consecutiveRateLimits = 0
+        retryNotBefore = nil
         stopUsagePolling()
         stopReconnectReminder()
     }
@@ -273,7 +277,7 @@ final class AppState: ObservableObject {
     // MARK: - Usage Polling
 
     func fetchUsage() async {
-        guard let token = oauthToken else { return }
+        guard let token = oauthToken, !Self.isBackingOff(retryNotBefore: retryNotBefore) else { return }
 
         // Debounce: minimum 60 seconds between requests
         let elapsed = Date().timeIntervalSince(lastFetchTime)
@@ -298,6 +302,7 @@ final class AppState: ObservableObject {
                 lastUpdated: Date()
             )
             consecutiveRateLimits = 0
+            retryNotBefore = nil
             addHistorySnapshot()
             refreshLiveStats()
             scheduleNextRefresh()
@@ -348,6 +353,7 @@ final class AppState: ObservableObject {
             lastUpdated: Date()
         )
         consecutiveRateLimits = 0
+        retryNotBefore = nil
         addHistorySnapshot()
         scheduleNextRefresh()
         await writeExternalExportIfEnabled()
@@ -356,6 +362,12 @@ final class AppState: ObservableObject {
     /// Exponential backoff after a 429: 10, 20, 40, then 60 minutes (cap), in seconds.
     nonisolated static func rateLimitBackoff(attempt: Int) -> TimeInterval {
         min(600 * pow(2.0, Double(max(attempt, 1) - 1)), 3600)
+    }
+
+    /// A request sent while the server is limiting only counts as another failed attempt and lengthens the wait.
+    nonisolated static func isBackingOff(retryNotBefore: Date?, now: Date = Date()) -> Bool {
+        guard let retryNotBefore else { return false }
+        return now < retryNotBefore
     }
 
     private func handleRateLimited() {
@@ -367,6 +379,7 @@ final class AppState: ObservableObject {
         Self.log.notice("handleRateLimited: backing off \(backoffMinutes, privacy: .public) min")
         lastError = "Rate limited. Retrying in \(backoffMinutes) min."
         isRateLimited = true
+        retryNotBefore = Date().addingTimeInterval(backoff)
         startUsagePolling(interval: backoff)
     }
 
@@ -445,11 +458,11 @@ final class AppState: ObservableObject {
     /// snaps the API poll back to the active interval instead of waiting for the next scheduled
     /// poll to notice a changed percentage. The existing 60-second debounce in `fetchUsage()`
     /// already bounds how often filesystem activity can translate into API calls, so a burst of
-    /// writes can't turn into request spam.
+    /// writes can't turn into request spam. A running 429 backoff is left alone.
     private func handleTranscriptFileChange() {
         throttledRefreshLiveStats()
 
-        guard refreshMode == "smart", currentRefreshInterval > 300 else { return }
+        guard refreshMode == "smart", currentRefreshInterval > 300, !Self.isBackingOff(retryNotBefore: retryNotBefore) else { return }
         idleTicks = 0
         currentRefreshInterval = 300
         startUsagePolling(interval: 300)
