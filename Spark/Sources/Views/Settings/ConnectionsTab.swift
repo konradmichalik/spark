@@ -69,7 +69,7 @@ struct ClaudeConnectionCard: View {
             }
             if state.needsReconnect, state.authMethod != .longLivedToken {
                 SettingsDivider()
-                notice("To avoid this prompt, use a long-lived token from claude setup-token (see below).")
+                notice("Spark lost the connection to Claude. A long-lived token from claude setup-token avoids that (see below).")
             }
             if !state.isAuthenticated {
                 SettingsDivider()
@@ -150,7 +150,7 @@ private struct LongLivedTokenForm: View {
                 }
             } else {
                 HStack(spacing: 4) {
-                    Text("Skips keychain prompts. Run")
+                    Text("Skips the Claude Code keychain item. Run")
                     CommandText("claude setup-token")
                     Text("and paste the token.")
                 }
