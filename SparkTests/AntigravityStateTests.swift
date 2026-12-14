@@ -1,0 +1,67 @@
+import XCTest
+@testable import Spark
+
+@MainActor
+final class AntigravityStateTests: XCTestCase {
+    private var root = FileManager.default.temporaryDirectory
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    private func writeTranscript(_ line: String) throws {
+        let dir = root.appendingPathComponent("brain/conv/.system_generated/logs")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data(line.utf8).write(to: dir.appendingPathComponent("transcript_full.jsonl"))
+    }
+
+    func testIsInertWithoutTranscripts() async {
+        let state = AntigravityState(directory: root)
+
+        await state.refreshAvailability()
+
+        XCTAssertFalse(state.isAvailable)
+        XCTAssertFalse(state.isActive)
+        XCTAssertNil(state.stats)
+    }
+
+    func testBecomesActiveOnceATranscriptCarriesTokenCounts() async throws {
+        try writeTranscript(
+            #"{"step_index":1,"type":"PLANNER_RESPONSE","created_at":"2026-12-14T10:00:01Z","model":"m","#
+                + #""input_tokens":5,"cache_read_tokens":0,"output_tokens":2}"#
+        )
+        let state = AntigravityState(directory: root)
+        state.isEnabled = true
+
+        await state.refreshAvailability()
+
+        XCTAssertTrue(state.isAvailable)
+        XCTAssertTrue(state.isActive)
+    }
+
+    func testSwitchOffKeepsItInactiveEvenWithData() async throws {
+        try writeTranscript(
+            #"{"step_index":1,"type":"PLANNER_RESPONSE","created_at":"2026-12-14T10:00:01Z","input_tokens":5,"output_tokens":2}"#
+        )
+        let state = AntigravityState(directory: root)
+        state.isEnabled = false
+        defer { state.isEnabled = true }
+
+        await state.refreshAvailability()
+
+        XCTAssertTrue(state.isAvailable)
+        XCTAssertFalse(state.isActive)
+        XCTAssertNil(state.stats)
+    }
+
+    func testConnectionLineSaysWhatIsMissing() {
+        XCTAssertEqual(ConnectionSummary.antigravity(isEnabled: false, isAvailable: true).state, .off)
+        XCTAssertEqual(ConnectionSummary.antigravity(isEnabled: true, isAvailable: false).state, .notFound)
+        XCTAssertEqual(ConnectionSummary.antigravity(isEnabled: true, isAvailable: true).state, .connected)
+    }
+}

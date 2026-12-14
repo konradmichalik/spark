@@ -163,4 +163,13 @@ final class AntigravitySessionStatsTests: XCTestCase {
         let none = AntigravitySessionStats.parse(directory: missing, since: nil)
         XCTAssertEqual(none.fileCount, 0)
     }
+
+    func testTokenDataIsOnlyFoundInTranscriptsThatCarryCounts() throws {
+        try writeTranscript("conv-old", lines: [user(0, "2026-08-07T10:00:00Z")])
+        XCTAssertFalse(AntigravitySessionStats.hasTokenData(in: root))
+
+        try writeTranscript("conv-new", lines: [planner(1, "2026-12-14T10:00:01Z", input: 7, cache: 0, output: 3)])
+        XCTAssertTrue(AntigravitySessionStats.hasTokenData(in: root))
+        XCTAssertFalse(AntigravitySessionStats.hasTokenData(in: root.appendingPathComponent("nope")))
+    }
 }

@@ -6,6 +6,7 @@ struct ConnectionsTab: View {
         SettingsPage {
             ClaudeConnectionCard()
             CodexConnectionCard()
+            AntigravityConnectionCard()
             FutureProviderCard()
         }
     }

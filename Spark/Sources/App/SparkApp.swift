@@ -112,6 +112,7 @@ struct SparkApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var state = AppState()
     @StateObject private var codex = CodexState()
+    @StateObject private var antigravity = AntigravityState()
     @State private var hasLaunched = false
 
     var body: some Scene {
@@ -124,6 +125,7 @@ struct SparkApp: App {
                 hasLaunched = true
                 state.onLaunch()
                 codex.onLaunch()
+                antigravity.onLaunch()
             }
             .tooltipHost()
             .background(MenuBarWindowTopPinner())
@@ -147,6 +149,7 @@ struct SparkApp: App {
             SettingsView()
                 .environmentObject(state)
                 .environmentObject(codex)
+                .environmentObject(antigravity)
                 .tooltipHost()
         }
 
