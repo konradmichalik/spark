@@ -20,7 +20,7 @@ struct ProviderSnapshot: Equatable, Sendable {
 }
 
 /// One usage provider as the menu bar and the popover frame see it. `AppState` (Claude) and
-/// `CodexState` (Codex) conform, so those views read values instead of naming a provider.
+/// `CodexState` (Codex) and `AntigravityState` (Antigravity, local tokens only) conform, so those views read values instead of naming a provider.
 @MainActor
 protocol UsageSource: AnyObject {
     var provider: UsageProvider { get }
@@ -86,4 +86,18 @@ extension CodexState: UsageSource {
     var connection: MenuBarConnection {
         .codex(needsSignIn: needsSignIn, hasError: lastError != nil && !isRateLimited, lastUpdated: usage?.usageData.lastUpdated)
     }
+}
+
+extension AntigravityState: UsageSource {
+    var provider: UsageProvider { .antigravity }
+    var isShown: Bool { isActive }
+    /// No plan limit to read, so the menu bar falls back to another provider's value.
+    var snapshot: ProviderSnapshot? { nil }
+    var connection: MenuBarConnection { .localOnly }
+    var isLoading: Bool { false }
+    var history: [UsageSnapshot] { [] }
+    var lastUpdated: Date? { nil }
+    var tabTooltip: String? { "Local CLI sessions" }
+
+    func refresh() async { refreshStats() }
 }

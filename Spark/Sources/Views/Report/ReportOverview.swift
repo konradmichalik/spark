@@ -8,7 +8,7 @@ struct ReportOverview: View {
     let scope: ReportScope
     let providers: [ProviderReportData]
     let series: ReportDaySeries
-    /// One per provider in the scope, Claude first.
+    /// One per provider in the scope that has plan limits, Claude first.
     let limits: [ReportLimits]
     /// The scope's fresh tokens per day, rolled-up days included.
     let dayTokens: [String: Int]
@@ -31,9 +31,12 @@ struct ReportOverview: View {
                     if scope == .all { ReportProviderLegend(providers: series.providers) }
                 }
             }
-            ReportCardButton(title: "Limits", label: ReportCardText.limits(limits)) { open(.limits) } content: {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(limits, id: \.provider) { ReportOverviewLimitRow(limits: $0) }
+            // Antigravity alone has no plan limit, so the card would be empty.
+            if !limits.isEmpty {
+                ReportCardButton(title: "Limits", label: ReportCardText.limits(limits)) { open(.limits) } content: {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(limits, id: \.provider) { ReportOverviewLimitRow(limits: $0) }
+                    }
                 }
             }
             // Both cards are as tall as the taller one.

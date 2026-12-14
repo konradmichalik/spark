@@ -120,6 +120,7 @@ struct SparkApp: App {
             MenuBarView()
                 .environmentObject(state)
                 .environmentObject(codex)
+                .environmentObject(antigravity)
             .task {
                 guard !hasLaunched else { return }
                 hasLaunched = true
@@ -157,6 +158,7 @@ struct SparkApp: App {
             WeeklyReportView()
                 .environmentObject(state)
                 .environmentObject(codex)
+                .environmentObject(antigravity)
                 .tooltipHost()
         }
         .windowResizability(.contentMinSize)

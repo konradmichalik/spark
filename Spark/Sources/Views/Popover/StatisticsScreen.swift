@@ -176,7 +176,7 @@ struct CodexStatisticsScreen: View {
 }
 
 /// Today, 7 days, 30 days or all time. Writes through `onSelect`, which reloads the numbers.
-private struct PeriodSwitch: View {
+struct PeriodSwitch: View {
     let period: StatsPeriod
     let onSelect: (StatsPeriod) -> Void
 
@@ -189,7 +189,7 @@ private struct PeriodSwitch: View {
 }
 
 /// Stat tiles two to a row; an odd last tile takes the whole row.
-private struct StatTileGrid: View {
+struct StatTileGrid: View {
     let facts: [StatFact]
 
     var body: some View {
@@ -224,7 +224,7 @@ struct RankedEntry: Identifiable {
 /// A ranked list in a card, laid out like the Active Sessions rows: name left, tokens right,
 /// hairlines between rows. The first four show and the rest sit in place behind "Show N more".
 /// A long expanded list scrolls instead of growing the popover.
-private struct RankedList: View {
+struct RankedList: View {
     let title: String
     let noun: String
     let entries: [RankedEntry]

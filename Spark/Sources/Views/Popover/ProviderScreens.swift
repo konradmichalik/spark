@@ -10,6 +10,7 @@ struct ProviderScreen: View {
 
     @EnvironmentObject var state: AppState
     @EnvironmentObject var codex: CodexState
+    @EnvironmentObject var antigravity: AntigravityState
 
     var body: some View {
         switch screen {
@@ -25,7 +26,7 @@ struct ProviderScreen: View {
                     isLoadingVolumeHistory: codex.isLoadingVolumeHistory,
                     onRequestVolume: codex.refreshVolumeHistory
                 )
-            case .antigravity: EmptyView()
+            case .antigravity: DetailNote(text: "No history graph for Antigravity.")
             }
         case .sessions:
             SessionsScreen(sessions: state.activeSessions)
@@ -33,7 +34,7 @@ struct ProviderScreen: View {
             switch provider {
             case .claude: ClaudeStatisticsScreen()
             case .codex: CodexStatisticsScreen(codex: codex)
-            case .antigravity: EmptyView()
+            case .antigravity: AntigravityStatisticsScreen(antigravity: antigravity)
             }
         case .limits:
             limits
@@ -52,7 +53,7 @@ struct ProviderScreen: View {
                 showProjection: state.showProjection, open: navigate
             )
         case .antigravity:
-            EmptyView()
+            AntigravityOverview(antigravity: antigravity, open: navigate)
         }
     }
 
@@ -69,7 +70,7 @@ struct ProviderScreen: View {
                 emptyText: codex.isLoading ? nil : "No further limits."
             )
         case .antigravity:
-            EmptyView()
+            DetailNote(text: "Antigravity has no plan limits.")
         }
     }
 }

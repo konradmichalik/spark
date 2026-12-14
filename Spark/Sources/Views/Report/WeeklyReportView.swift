@@ -8,12 +8,15 @@ struct WeeklyReportView: View {
 
     @EnvironmentObject var state: AppState
     @EnvironmentObject private var codex: CodexState
+    @EnvironmentObject private var antigravity: AntigravityState
 
     @State private var selectedScope = ReportScope.all
     @State private var screen = ReportScreen.overview
     @State private var breakdownTab = ReportBreakdownTab.models
     @State private var cachedCodexData: CodexReportData?
     @State private var codexLoadedKey: String?
+    @State private var cachedAntigravityData: AntigravityReportData?
+    @State private var antigravityLoadedKey: String?
     @State private var contentHeight: CGFloat = 0
     @State private var visibleHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -26,10 +29,10 @@ struct WeeklyReportView: View {
                 .padding(.horizontal, 20)
                 .frame(minHeight: 52)
             Rectangle().fill(Theme.hairline).frame(height: 1)
-            if let report = state.weeklyReport, screen != .overview || codexShown {
+            if let report = state.weeklyReport, screen != .overview || hasFilter {
                 let providers = providerData(report)
                 ReportScopeBar(
-                    selection: $selectedScope, screen: $screen, scope: scope, showsFilter: codexShown, shown: shownProviders,
+                    selection: $selectedScope, screen: $screen, scope: scope, showsFilter: hasFilter, shown: shownProviders,
                     tokens: { ReportScoping.totals($0, data: providers).current }
                 )
                 .padding(.horizontal, 20)
@@ -52,6 +55,7 @@ struct WeeklyReportView: View {
             state.codexEarliestDay = codex.isEnabled ? await codex.earliestActivityDay() : nil
         }
         .task(id: codexLoadKey) { await loadCodexData() }
+        .task(id: antigravityLoadKey) { await loadAntigravityData() }
     }
 
     private var scrollArea: some View {
@@ -72,7 +76,7 @@ struct WeeklyReportView: View {
         .onPreferenceChange(ReportContentHeightKey.self) { contentHeight = $0 }
         .onPreferenceChange(ReportVisibleHeightKey.self) { visibleHeight = $0 }
         // Dims stale numbers while a reopen or period change re-scans.
-        .opacity(state.isLoadingWeeklyReport || isLoadingCodexData ? 0.5 : 1)
+        .opacity(state.isLoadingWeeklyReport || isLoadingCodexData || isLoadingAntigravityData ? 0.5 : 1)
     }
 
     /// Only the scan that belongs to the shown period; empty while a new one is running.
@@ -83,11 +87,43 @@ struct WeeklyReportView: View {
     /// Every provider's numbers for the shown period, in the order the report lists them.
     private func providerData(_ report: PeriodReport) -> [ProviderReportData] {
         let claudeDays = ReportScoping.persistedDayTokens(rollups: state.rollups, live: report.dayTokens)
-        return [.claude(report, dayTokens: claudeDays)] + (codexShown ? [.codex(codexData, report: report)] : [])
+        return [.claude(report, dayTokens: claudeDays)]
+            + (codexShown ? [.codex(codexData, report: report)] : [])
+            + (antigravity.isActive ? [.antigravity(antigravityData, report: report)] : [])
     }
 
     /// The providers the report lists, in its order.
-    private var shownProviders: [UsageProvider] { codexShown ? [.claude, .codex] : [.claude] }
+    private var shownProviders: [UsageProvider] {
+        [.claude] + (codexShown ? [.codex] : []) + (antigravity.isActive ? [.antigravity] : [])
+    }
+
+    /// The provider filter and its breadcrumb exist once a second provider counts.
+    private var hasFilter: Bool { shownProviders.count > 1 }
+
+    /// Only the scan that belongs to the shown period, like `codexData`.
+    private var antigravityData: AntigravityReportData? { antigravityLoadedKey == antigravityLoadKey ? cachedAntigravityData : nil }
+
+    private var isLoadingAntigravityData: Bool { antigravity.isActive && antigravityLoadedKey != antigravityLoadKey }
+
+    private var antigravityLoadKey: String {
+        guard let report = state.weeklyReport else { return "none" }
+        return "\(report.previousStart.timeIntervalSince1970)-\(report.rangeStart.timeIntervalSince1970)-\(antigravity.isActive)"
+    }
+
+    /// A switched-off or unavailable Antigravity is not read at all.
+    private func loadAntigravityData() async {
+        let key = antigravityLoadKey
+        guard let report = state.weeklyReport, antigravity.isActive else {
+            cachedAntigravityData = nil
+            antigravityLoadedKey = key
+            return
+        }
+        let range = CodexReportRange(report: report)
+        let data = await antigravity.reportData(previousStart: range.previousStart, start: range.start, until: range.until)
+        guard !Task.isCancelled else { return }
+        cachedAntigravityData = data
+        antigravityLoadedKey = key
+    }
 
     /// Codex counts once it is active, or when signed out but its local files still hold use.
     private var codexShown: Bool { codex.isActive || codexData?.hasUse == true }
@@ -120,7 +156,7 @@ struct WeeklyReportView: View {
 
     @ViewBuilder
     private var content: some View {
-        if let report = state.weeklyReport, report.hasData || codexData?.hasUse == true {
+        if let report = state.weeklyReport, report.hasData || codexData?.hasUse == true || antigravityData?.hasUse == true {
             screenContent(ReportData(report: report, scope: scope, providers: providerData(report), state: state, codexState: codex))
         } else if state.weeklyReport == nil {
             // Covers the gap before `.task` fires and the load itself.
@@ -223,7 +259,7 @@ private struct ReportData {
         dayTokens = ReportScoping.dayTokens(scope, data: providers)
         series = ReportDaySeries.make(data: providers, scope: scope, start: range.start, end: range.end)
         let sources: [any UsageSource] = [state, codexState]
-        limits = scope.providers.filter { shown.contains($0) }.map { provider in
+        limits = scope.providers.filter { shown.contains($0) && $0.hasLimits }.map { provider in
             ReportLimits.make(
                 provider: provider, snapshots: sources.first { $0.provider == provider }?.history ?? [], start: range.start, end: range.end,
                 isCurrentPeriod: report.periodOffset == 0

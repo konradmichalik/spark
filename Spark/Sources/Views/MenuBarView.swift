@@ -6,6 +6,7 @@ import SwiftUI
 struct MenuBarView: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var codex: CodexState
+    @EnvironmentObject var antigravity: AntigravityState
     @Environment(\.openWindow) private var openWindow
     @AppStorage(UsageProvider.selectionKey) private var selectedProviderRaw = UsageProvider.claude.rawValue
     @AppStorage("showProviderTabValues") private var showProviderTabValues = true
@@ -19,7 +20,7 @@ struct MenuBarView: View {
         return sources.contains { $0.provider == selected && $0.isShown } ? selected : .claude
     }
 
-    private var sources: [any UsageSource] { [state, codex] }
+    private var sources: [any UsageSource] { [state, codex, antigravity] }
 
     private var current: any UsageSource { sources.first { $0.provider == provider } ?? state }
 
