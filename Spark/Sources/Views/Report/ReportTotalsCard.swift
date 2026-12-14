@@ -71,8 +71,8 @@ struct ReportTotalsCard: View {
 
     private var tokenDefinition: String {
         switch scope {
-        case .claude: TokenWording.claude
-        case .codex: TokenWording.codex
+        case .only(.claude): TokenWording.claude
+        case .only(.codex): TokenWording.codex
         case .all: TokenWording.both
         }
     }
@@ -113,7 +113,7 @@ struct ReportTotalsCard: View {
     @ViewBuilder
     private var apiCost: some View {
         let note = ReportScoping.costNote(scope)
-        if scope != .codex, let summary = report.costSummary {
+        if scope.includes(.claude), let summary = report.costSummary {
             let tooltip = ReportScoping.costTooltip(
                 StatisticsText.planPriceHint(
                     StatisticsText.costTooltip(summary, planValue: planValue(summary)), planPrice: state.monthlyPlanPrice
@@ -130,7 +130,7 @@ struct ReportTotalsCard: View {
                 }
             }
         } else {
-            let reason = scope == .codex ? note ?? "" : "API prices unavailable. Check your connection."
+            let reason = scope.includes(.claude) ? "API prices unavailable. Check your connection." : note ?? ""
             ReportFigure(label: "API COST", spoken: reason) {
                 DetailNote(text: reason)
             }
@@ -147,7 +147,7 @@ struct ReportTotalsCard: View {
     /// Multi-turn use keeps the hit rate near the ceiling, so it only shows when it drops.
     @ViewBuilder
     private var cacheWarning: some View {
-        if ReportScoping.showsClaudeSections(scope), let rate = report.cacheHitRate, rate < Self.cacheHitRateWarningThreshold {
+        if scope.includes(.claude), let rate = report.cacheHitRate, rate < Self.cacheHitRateWarningThreshold {
             let previous = report.previousCacheHitRate.flatMap { $0 > rate ? $0 : nil }
             let was = previous.map { " (was \(UsageFormat.percent($0 * 100)))" } ?? ""
             WarningBanner(message: "Cache hit rate dropped to \(UsageFormat.percent(rate * 100))\(was)")

@@ -84,7 +84,9 @@ struct WeeklyReportView: View {
 
     private var isLoadingCodexData: Bool { codex.isEnabled && codexLoadedKey != codexLoadKey }
 
-    private var scope: ReportScope { ReportScoping.effective(selectedScope, codexShown: codexShown) }
+    private var scope: ReportScope {
+        ReportScoping.effective(selectedScope, shown: codexShown ? UsageProvider.allCases : [.claude])
+    }
 
     private var codexLoadKey: String {
         guard let report = state.weeklyReport else { return "none" }
@@ -208,9 +210,10 @@ private struct ReportData {
         self.report = report
         dayTokens = ReportScoping.dayTokens(scope, claude: claude, codex: codex?.dayTokens ?? [:])
         series = ReportDaySeries.make(claude: claude, codex: codex?.dayTokens ?? [:], scope: scope, start: range.start, end: range.end)
-        limits = ReportScoping.providers(scope).map { provider in
+        let sources: [any UsageSource] = [state, codexState]
+        limits = scope.providers.map { provider in
             ReportLimits.make(
-                provider: provider, snapshots: provider == .claude ? state.history : codexState.history, start: range.start, end: range.end,
+                provider: provider, snapshots: sources.first { $0.provider == provider }?.history ?? [], start: range.start, end: range.end,
                 isCurrentPeriod: report.periodOffset == 0
             )
         }

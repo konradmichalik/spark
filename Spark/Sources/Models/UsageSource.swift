@@ -31,6 +31,7 @@ protocol UsageSource: AnyObject {
     var snapshot: ProviderSnapshot? { get }
     var connection: MenuBarConnection { get }
     var isLoading: Bool { get }
+    var history: [UsageSnapshot] { get }
     var lastUpdated: Date? { get }
     /// Plan and sign-in route for the provider tab's tooltip.
     var tabTooltip: String? { get }

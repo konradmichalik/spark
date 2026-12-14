@@ -68,7 +68,7 @@ struct ReportScopeBar: View {
     private func selectedBackground(_ option: ReportScope) -> some View {
         let shape = RoundedRectangle(cornerRadius: 7)
         return shape.fill(Theme.card)
-            .overlay(shape.fill(option == .claude && showProviderTint ? Theme.claudeLogo.opacity(0.12) : .clear))
+            .overlay(shape.fill(option == .only(.claude) && showProviderTint ? Theme.claudeLogo.opacity(0.12) : .clear))
             .overlay(shape.strokeBorder(Theme.hairline))
     }
 
@@ -111,7 +111,7 @@ struct ReportScopeBar: View {
     /// All leads with both providers' logos, Claude first.
     private static func logos(_ scope: ReportScope) -> some View {
         HStack(spacing: 2) {
-            ForEach(ReportScoping.providers(scope), id: \.self) { provider in
+            ForEach(scope.providers, id: \.self) { provider in
                 PopoverHeader.logo(for: provider)
             }
         }

@@ -11,6 +11,7 @@ final class UsageSourceTests: XCTestCase {
         var snapshot: ProviderSnapshot?
         var connection: MenuBarConnection
         var isLoading = false
+        var history: [UsageSnapshot] = []
         var lastUpdated: Date?
         var tabTooltip: String?
         private(set) var refreshCount = 0

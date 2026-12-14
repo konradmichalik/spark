@@ -42,7 +42,7 @@ struct ReportDaySeries: Equatable, Sendable {
             .map { date in
                 let key = TranscriptCache.dayKey(for: date, calendar: calendar)
                 return DayTokens(
-                    date: date, key: key, claude: scope == .codex ? 0 : claude[key] ?? 0, codex: scope == .claude ? 0 : codex[key] ?? 0
+                    date: date, key: key, claude: scope.includes(.claude) ? claude[key] ?? 0 : 0, codex: scope.includes(.codex) ? codex[key] ?? 0 : 0
                 )
             }
         // Today is not over, so it neither shapes the average nor is compared with it.

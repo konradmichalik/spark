@@ -35,12 +35,12 @@ final class ReportDaySeriesTests: XCTestCase {
     }
 
     func testScopeLeavesTheOtherProviderOut() {
-        let claudeDays = series(.claude).days
+        let claudeDays = series(.only(.claude)).days
         XCTAssertEqual(claudeDays[1].claude, 50)
         XCTAssertEqual(claudeDays[1].codex, 0)
         XCTAssertEqual(claudeDays[1].total, 50)
 
-        let codexDays = series(.codex).days
+        let codexDays = series(.only(.codex)).days
         XCTAssertEqual(codexDays[1].claude, 0)
         XCTAssertEqual(codexDays[1].total, 100)
     }
@@ -54,13 +54,13 @@ final class ReportDaySeriesTests: XCTestCase {
         XCTAssertEqual(all.busiest?.key, "2026-08-20")
         XCTAssertEqual(all.busiest?.total, 500)
 
-        let claudeOnly = series(.claude)
+        let claudeOnly = series(.only(.claude))
         XCTAssertEqual(claudeOnly.activeDays, 6)
         XCTAssertEqual(claudeOnly.longestStreak, 3)
     }
 
     func testBusiestDayIsTheLatestOnATie() {
-        let tied = series(.claude, claude: ["2026-08-11": 200, "2026-08-14": 200])
+        let tied = series(.only(.claude), claude: ["2026-08-11": 200, "2026-08-14": 200])
 
         XCTAssertEqual(tied.busiest?.key, "2026-08-14")
     }
@@ -82,7 +82,7 @@ final class ReportDaySeriesTests: XCTestCase {
     }
 
     func testFewerThanFiveDaysOfUseCompareNothing() {
-        let sparse = series(.claude, claude: ["2026-08-10": 100, "2026-08-11": 300, "2026-08-12": 100, "2026-08-13": 100])
+        let sparse = series(.only(.claude), claude: ["2026-08-10": 100, "2026-08-11": 300, "2026-08-12": 100, "2026-08-13": 100])
 
         XCTAssertNil(sparse.dailyAverage)
         XCTAssertEqual(sparse.days.compactMap(\.note), [])
