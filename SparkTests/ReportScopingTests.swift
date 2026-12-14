@@ -30,6 +30,8 @@ final class ReportScopingTests: XCTestCase {
         XCTAssertEqual(ReportScoping.effective(.only(.codex), shown: [.claude]), .only(.claude))
         XCTAssertEqual(ReportScoping.effective(.only(.codex), shown: [.claude, .codex]), .only(.codex))
         XCTAssertEqual(ReportScoping.effective(.all, shown: [.claude, .codex]), .all)
+        XCTAssertEqual(ReportScoping.effective(.all, shown: [.claude, .antigravity]), .all)
+        XCTAssertEqual(ReportScoping.effective(.only(.antigravity), shown: [.claude, .codex]), .only(.claude))
         XCTAssertEqual(ReportScoping.effective(.only(.claude), shown: [.claude, .codex]), .only(.claude))
     }
 
@@ -83,10 +85,11 @@ final class ReportScopingTests: XCTestCase {
     }
 
     func testProvidersOfAScopeClaudeFirst() {
-        XCTAssertEqual(ReportScope.all.providers, [.claude, .codex])
+        XCTAssertEqual(ReportScope.all.providers, [.claude, .codex, .antigravity])
         XCTAssertEqual(ReportScope.only(.claude).providers, [.claude])
         XCTAssertEqual(ReportScope.only(.codex).providers, [.codex])
-        XCTAssertEqual(ReportScope.allCases.map(\.segmentLabel), ["All", "Claude", "Codex"])
+        XCTAssertEqual(ReportScope.options(shown: [.claude, .codex]).map(\.segmentLabel), ["All", "Claude", "Codex"])
+        XCTAssertEqual(ReportScope.options(shown: [.claude]).map(\.segmentLabel), ["All", "Claude"])
     }
 
     func testCostTooltipNamesClaudeOnlyInAll() {

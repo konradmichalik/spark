@@ -5,7 +5,8 @@ enum ReportScope: Hashable, SegmentLabeled {
     case all
     case only(UsageProvider)
 
-    static let allCases: [ReportScope] = [.all] + UsageProvider.allCases.map { .only($0) }
+    /// The filter's options for the providers the report shows: All, then one per provider.
+    static func options(shown: [UsageProvider]) -> [ReportScope] { [.all] + shown.map { .only($0) } }
 
     /// The providers the scope adds up, in the order the report lists them.
     var providers: [UsageProvider] {
@@ -59,7 +60,10 @@ enum ReportScoping {
     /// A scope that names a provider that is not shown falls back to Claude, so a report without a
     /// second provider has no filter.
     static func effective(_ selected: ReportScope, shown: [UsageProvider]) -> ReportScope {
-        selected.providers.allSatisfy(shown.contains) ? selected : .only(.claude)
+        switch selected {
+        case .all: shown.count > 1 ? .all : .only(.claude)
+        case .only(let provider): shown.contains(provider) ? selected : .only(.claude)
+        }
     }
 
     /// Cached Codex numbers only count while they were scanned for the period now shown, so a
@@ -120,9 +124,8 @@ enum ReportScoping {
     /// The tokens of All split by provider, each with its share in percent.
     static func providerSplit(data: [ProviderReportData]) -> [ReportProviderShare] {
         let total = data.reduce(0) { $0 + $1.currentTokens }
-        return UsageProvider.allCases.map { provider in
-            let tokens = data.first { $0.provider == provider }?.currentTokens ?? 0
-            return ReportProviderShare(provider: provider, tokens: tokens, percent: StatisticsText.share(tokens, of: total))
+        return data.map { entry in
+            ReportProviderShare(provider: entry.provider, tokens: entry.currentTokens, percent: StatisticsText.share(entry.currentTokens, of: total))
         }
     }
 

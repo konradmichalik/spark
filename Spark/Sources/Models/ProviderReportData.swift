@@ -56,6 +56,53 @@ extension ProviderReportData {
     }
 }
 
+extension ProviderReportData {
+    /// Antigravity's periods are the report's ranges, summed from its per-day tokens like Codex's.
+    /// It has no project split: a transcript names no working directory.
+    static func antigravity(_ data: AntigravityReportData?, report: PeriodReport, calendar: Calendar = .current) -> ProviderReportData {
+        guard let data else { return ProviderReportData(provider: .antigravity) }
+        return ProviderReportData(
+            provider: .antigravity,
+            currentTokens: data.tokens(from: report.rangeStart, to: report.rangeEnd, calendar: calendar),
+            previousTokens: data.tokens(from: report.previousStart, to: report.previousEnd, calendar: calendar),
+            dayTokens: data.dayTokens, sessionCount: data.sessionCount,
+            models: data.modelTokens.filter { $0.value > 0 }.map { model, tokens in
+                ModelRow(
+                    id: "antigravity-\(model)", label: model, tokens: tokens, family: .other, cost: nil,
+                    versions: [ModelRow.Version(label: model, tokens: tokens, cost: nil)], providers: [.antigravity]
+                )
+            },
+            projects: [],
+            topSessions: data.topSessions
+        )
+    }
+}
+
+/// What the report knows about Antigravity for the shown period and the one before it.
+struct AntigravityReportData: Equatable, Sendable {
+    /// Fresh tokens per day key, from the start of the previous period.
+    var dayTokens: [String: Int]
+    var modelTokens: [String: Int]
+    var sessionCount: Int
+    var topSessions: [SessionUsage]
+
+    var hasUse: Bool { dayTokens.values.contains { $0 > 0 } }
+
+    /// `dayTokens` reaches back to the previous period; the rest comes from the shown period's scan.
+    init(dayTokens: [String: Int], shown stats: AntigravitySessionStats) {
+        self.dayTokens = dayTokens
+        modelTokens = stats.modelTokens
+        sessionCount = stats.sessionCount
+        topSessions = stats.topSessions(limit: ReportBreakdown.sessionLimit)
+    }
+
+    func tokens(from start: Date, to end: Date, calendar: Calendar) -> Int {
+        let first = TranscriptCache.dayKey(for: start, calendar: calendar)
+        let last = TranscriptCache.dayKey(for: end, calendar: calendar)
+        return dayTokens.filter { $0.key >= first && $0.key <= last }.values.reduce(0, +)
+    }
+}
+
 extension ReportProjectRow {
     /// A Claude project keyed by its working directory, or by Claude's project key when no transcript named one.
     init(claude project: ProjectUsage) {

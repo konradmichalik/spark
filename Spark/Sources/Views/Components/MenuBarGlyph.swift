@@ -73,8 +73,8 @@ struct MenuBarGlyph: Equatable {
             let path = NSBezierPath(cgPath: ClaudeLogoShape().path(in: rect).cgPath)
             color.withAlphaComponent(alpha).setFill()
             path.fill()
-        case .codex:
-            guard let symbol = NSImage(named: TablerIcon.brandOpenai.assetName) else { return }
+        case .codex, .antigravity:
+            guard let icon = logo.brandIcon, let symbol = NSImage(named: icon.assetName) else { return }
             symbol.draw(in: rect, from: .zero, operation: .sourceOver, fraction: alpha, respectFlipped: true, hints: nil)
             color.setFill()
             rect.fill(using: .sourceAtop)

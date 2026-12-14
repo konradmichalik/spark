@@ -116,7 +116,7 @@ struct MenuBarView: View {
 
     private var tabs: [ProviderTab] {
         let snapshots = sources.compactMap(\.snapshot)
-        return UsageProvider.allCases.map { provider in
+        return sources.filter(\.isShown).map(\.provider).map { provider in
             let value = showProviderTabValues
                 ? MenuBarReading.providerValue(for: provider, snapshots: snapshots, mode: "session")
                 : nil

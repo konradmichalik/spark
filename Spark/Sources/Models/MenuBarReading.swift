@@ -1,12 +1,13 @@
 import Foundation
 
 enum UsageProvider: String, CaseIterable, SegmentLabeled {
-    case claude, codex
+    case claude, codex, antigravity
 
     var segmentLabel: String {
         switch self {
         case .claude: "Claude"
         case .codex: "Codex"
+        case .antigravity: "Antigravity"
         }
     }
 

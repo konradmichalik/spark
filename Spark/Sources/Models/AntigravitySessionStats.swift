@@ -70,6 +70,15 @@ struct AntigravitySessionStats: Equatable, Sendable {
         return accumulator.finish(conversation: conversation)
     }
 
+    /// Whether any transcript carries a token count. Older `agy` versions write none, so the files
+    /// alone do not make Antigravity usable. Stops at the first match.
+    static func hasTokenData(in directory: URL) -> Bool {
+        transcriptFiles(in: directory).contains { file in
+            guard let content = try? String(contentsOf: file, encoding: .utf8) else { return false }
+            return content.contains("\"output_tokens\"")
+        }
+    }
+
     static func transcriptFiles(in directory: URL) -> [URL] {
         let brain = directory.appendingPathComponent("brain", isDirectory: true)
         let conversations = (try? FileManager.default.contentsOfDirectory(

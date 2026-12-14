@@ -41,7 +41,7 @@ struct ReportActivityScreen: View {
                         ReportDayColumns(
                             series: series, scope: scope, period: period, height: ReportColumnLayout.detailHeight, interactive: true
                         )
-                        if scope == .all { ReportProviderLegend() }
+                        if scope == .all { ReportProviderLegend(providers: series.providers) }
                     }
                 }
             }

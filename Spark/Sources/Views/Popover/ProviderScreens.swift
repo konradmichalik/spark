@@ -25,6 +25,7 @@ struct ProviderScreen: View {
                     isLoadingVolumeHistory: codex.isLoadingVolumeHistory,
                     onRequestVolume: codex.refreshVolumeHistory
                 )
+            case .antigravity: EmptyView()
             }
         case .sessions:
             SessionsScreen(sessions: state.activeSessions)
@@ -32,6 +33,7 @@ struct ProviderScreen: View {
             switch provider {
             case .claude: ClaudeStatisticsScreen()
             case .codex: CodexStatisticsScreen(codex: codex)
+            case .antigravity: EmptyView()
             }
         case .limits:
             limits
@@ -49,6 +51,8 @@ struct ProviderScreen: View {
                 style: state.usageDisplayStyle, showStats: state.showStats, showGraph: state.showGraph,
                 showProjection: state.showProjection, open: navigate
             )
+        case .antigravity:
+            EmptyView()
         }
     }
 
@@ -64,6 +68,8 @@ struct ProviderScreen: View {
                 } ?? LimitSections(limits: [], extras: []),
                 emptyText: codex.isLoading ? nil : "No further limits."
             )
+        case .antigravity:
+            EmptyView()
         }
     }
 }

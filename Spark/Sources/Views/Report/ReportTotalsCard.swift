@@ -73,6 +73,7 @@ struct ReportTotalsCard: View {
         switch scope {
         case .only(.claude): TokenWording.claude
         case .only(.codex): TokenWording.codex
+        case .only(.antigravity): TokenWording.antigravity
         case .all: TokenWording.both
         }
     }

@@ -28,7 +28,7 @@ struct ReportOverview: View {
                         .foregroundStyle(Theme.inkSecondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                    if scope == .all { ReportProviderLegend() }
+                    if scope == .all { ReportProviderLegend(providers: series.providers) }
                 }
             }
             ReportCardButton(title: "Limits", label: ReportCardText.limits(limits)) { open(.limits) } content: {

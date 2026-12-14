@@ -165,11 +165,22 @@ struct PopoverHeader: View {
             switch provider {
             case .claude:
                 ClaudeLogoShape().fill(Theme.claudeLogo)
-            case .codex:
-                TablerIconView(.brandOpenai, size: size, color: Theme.ink)
+            case .codex, .antigravity:
+                if let icon = provider.brandIcon { TablerIconView(icon, size: size, color: Theme.ink) }
             }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+    }
+}
+
+extension UsageProvider {
+    /// The Tabler brand mark of providers without a drawn logo shape. Claude has its own shape.
+    var brandIcon: TablerIcon? {
+        switch self {
+        case .claude: nil
+        case .codex: .brandOpenai
+        case .antigravity: .brandGoogle
+        }
     }
 }

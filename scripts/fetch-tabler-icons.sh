@@ -12,7 +12,7 @@ BASE="https://cdn.jsdelivr.net/npm/@tabler/icons@${VERSION}/icons/outline"
 DEST="$(cd "$(dirname "$0")/.." && pwd)/Spark/Assets.xcassets/Icons"
 
 ICONS=(
-  activity alert-triangle brand-openai calendar-month chevron-left chevron-right
+  activity alert-triangle brand-google brand-openai calendar-month chevron-left chevron-right
   circle-arrow-up circle-check external-link help-circle history key link power refresh
   refresh-alert settings world flame trending-up hourglass
 )

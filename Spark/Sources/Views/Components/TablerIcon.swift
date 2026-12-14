@@ -8,6 +8,7 @@ import SwiftUI
 enum TablerIcon: String, CaseIterable {
     case activity
     case alertTriangle = "alert-triangle"
+    case brandGoogle = "brand-google"
     case brandOpenai = "brand-openai"
     case calendarMonth = "calendar-month"
     case chevronLeft = "chevron-left"

@@ -9,6 +9,8 @@ struct ReportScopeBar: View {
     /// The scope the report shows: `selection`, or Claude when there is no filter.
     let scope: ReportScope
     let showsFilter: Bool
+    /// The providers the report shows, the filter's options and the logos in All.
+    let shown: [UsageProvider]
     /// The period's fresh tokens of a scope.
     let tokens: (ReportScope) -> Int
 
@@ -27,7 +29,7 @@ struct ReportScopeBar: View {
 
     private var filter: some View {
         HStack(spacing: 2) {
-            ForEach(ReportScope.allCases, id: \.self) { segment($0) }
+            ForEach(ReportScope.options(shown: shown), id: \.self) { segment($0) }
         }
         .padding(2)
         .background(Theme.hairline, in: RoundedRectangle(cornerRadius: 9))
@@ -42,7 +44,7 @@ struct ReportScopeBar: View {
             selection = option
         } label: {
             HStack(spacing: 4) {
-                Self.logos(option)
+                logos(option)
                 Text(option.segmentLabel)
                     .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(Theme.ink)
@@ -79,7 +81,7 @@ struct ReportScopeBar: View {
             } label: {
                 HStack(spacing: 5) {
                     TablerIconView(.chevronLeft, size: 12, color: Theme.inkSecondary)
-                    Self.logos(scope)
+                    logos(scope)
                     Text(scope.segmentLabel)
                         .font(.system(size: 12))
                         .foregroundStyle(Theme.inkSecondary)
@@ -108,10 +110,10 @@ struct ReportScopeBar: View {
         }
     }
 
-    /// All leads with both providers' logos, Claude first.
-    private static func logos(_ scope: ReportScope) -> some View {
+    /// All leads with the shown providers' logos, Claude first.
+    private func logos(_ scope: ReportScope) -> some View {
         HStack(spacing: 2) {
-            ForEach(scope.providers, id: \.self) { provider in
+            ForEach(scope.providers.filter(shown.contains), id: \.self) { provider in
                 PopoverHeader.logo(for: provider)
             }
         }

@@ -29,7 +29,7 @@ struct WeeklyReportView: View {
             if let report = state.weeklyReport, screen != .overview || codexShown {
                 let providers = providerData(report)
                 ReportScopeBar(
-                    selection: $selectedScope, screen: $screen, scope: scope, showsFilter: codexShown,
+                    selection: $selectedScope, screen: $screen, scope: scope, showsFilter: codexShown, shown: shownProviders,
                     tokens: { ReportScoping.totals($0, data: providers).current }
                 )
                 .padding(.horizontal, 20)
@@ -83,8 +83,11 @@ struct WeeklyReportView: View {
     /// Every provider's numbers for the shown period, in the order the report lists them.
     private func providerData(_ report: PeriodReport) -> [ProviderReportData] {
         let claudeDays = ReportScoping.persistedDayTokens(rollups: state.rollups, live: report.dayTokens)
-        return [.claude(report, dayTokens: claudeDays), .codex(codexData, report: report)]
+        return [.claude(report, dayTokens: claudeDays)] + (codexShown ? [.codex(codexData, report: report)] : [])
     }
+
+    /// The providers the report lists, in its order.
+    private var shownProviders: [UsageProvider] { codexShown ? [.claude, .codex] : [.claude] }
 
     /// Codex counts once it is active, or when signed out but its local files still hold use.
     private var codexShown: Bool { codex.isActive || codexData?.hasUse == true }
@@ -92,7 +95,7 @@ struct WeeklyReportView: View {
     private var isLoadingCodexData: Bool { codex.isEnabled && codexLoadedKey != codexLoadKey }
 
     private var scope: ReportScope {
-        ReportScoping.effective(selectedScope, shown: codexShown ? UsageProvider.allCases : [.claude])
+        ReportScoping.effective(selectedScope, shown: shownProviders)
     }
 
     private var codexLoadKey: String {
@@ -213,13 +216,14 @@ private struct ReportData {
     let limits: [ReportLimits]
 
     init(report: PeriodReport, scope: ReportScope, providers: [ProviderReportData], state: AppState, codexState: CodexState) {
+        let shown = providers.map(\.provider)
         let range = ReportDaySeries.range(for: report)
         self.report = report
         self.providers = providers
         dayTokens = ReportScoping.dayTokens(scope, data: providers)
         series = ReportDaySeries.make(data: providers, scope: scope, start: range.start, end: range.end)
         let sources: [any UsageSource] = [state, codexState]
-        limits = scope.providers.map { provider in
+        limits = scope.providers.filter { shown.contains($0) }.map { provider in
             ReportLimits.make(
                 provider: provider, snapshots: sources.first { $0.provider == provider }?.history ?? [], start: range.start, end: range.end,
                 isCurrentPeriod: report.periodOffset == 0
