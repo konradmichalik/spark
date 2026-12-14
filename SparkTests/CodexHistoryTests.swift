@@ -59,7 +59,9 @@ final class CodexHistoryTests: XCTestCase {
         let oversized = Array(repeating: old, count: 8641)
         let url = directory.appendingPathComponent("codex-history.json")
         let claudeURL = directory.appendingPathComponent("history.json")
-        let claude = HistoryFile(schemaVersion: 1, snapshots: [old], rollups: ["2026-01-01": DailyRollup(sessionCount: 2)])
+        let claude = HistoryFile(
+            schemaVersion: HistoryFile.currentSchemaVersion, snapshots: [old], rollups: ["2026-01-01": DailyRollup(sessionCount: 2)]
+        )
         HistoryPersistence.save(claude, to: claudeURL)
         HistoryPersistence.save(HistoryFile(schemaVersion: 1, snapshots: oversized, rollups: [:]), to: url)
         XCTAssertEqual(CodexHistory.load(from: url).count, 8640)

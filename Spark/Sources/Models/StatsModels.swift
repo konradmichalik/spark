@@ -203,13 +203,17 @@ enum LiveStatsParser {
     /// fixed cutoff — e.g. the Weekly Report aligning this scan to the same calendar days its
     /// rollup-based totals sum over, rather than `.week`'s rolling "7*24h ago" cutoff.
     /// `upperCutoff` additionally bounds the scan's far end — e.g. a past week the Weekly Report
-    /// is navigated back to, which must not pick up any later week's activity.
-    static func parseStats(period: StatsPeriod, cutoffOverride: Date? = nil, upperCutoff: Date? = nil) async -> LiveStats? {
+    /// is navigated back to, which must not pick up any later week's activity. `excludingDays`
+    /// leaves out days whose rollup already carries their breakdown.
+    static func parseStats(
+        period: StatsPeriod, cutoffOverride: Date? = nil, upperCutoff: Date? = nil, excludingDays: Set<String> = []
+    ) async -> LiveStats? {
         let roots = ClaudeConfigDirectory.resolveCurrent().roots
         let transcripts = await LiveTranscriptCache.shared.aggregate(
             claudeDirs: roots,
             cutoff: cutoffOverride ?? period.startDate,
-            upperCutoff: upperCutoff
+            upperCutoff: upperCutoff,
+            excludingDays: excludingDays
         )
         return makeLiveStats(period: period, claudeDirs: roots, transcripts: transcripts)
     }

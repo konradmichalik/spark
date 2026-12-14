@@ -50,13 +50,15 @@ actor LiveTranscriptCache {
         return current.files.isEmpty
     }
 
-    func aggregate(claudeDirs: [URL], cutoff: Date?, upperCutoff: Date? = nil) -> TranscriptTotals {
+    func aggregate(claudeDirs: [URL], cutoff: Date?, upperCutoff: Date? = nil, excludingDays: Set<String> = []) -> TranscriptTotals {
         var current = store ?? TranscriptCachePersistence.load(from: fileURL)
         let before = current
         var combined = TranscriptTotals()
 
         for claudeDir in claudeDirs {
-            let result = TranscriptCache.aggregate(claudeDir: claudeDir, cutoff: cutoff, upperCutoff: upperCutoff, store: &current)
+            let result = TranscriptCache.aggregate(
+                claudeDir: claudeDir, cutoff: cutoff, upperCutoff: upperCutoff, excludingDays: excludingDays, store: &current
+            )
             combined.sessionIds.formUnion(result.sessionIds)
             combined.dayTokens.merge(result.dayTokens, uniquingKeysWith: +)
             combined.input += result.input
@@ -104,7 +106,7 @@ actor LiveTranscriptCache {
     }
 
     /// Currently active sessions, derived purely from the cached per-file metadata (`mtime`,
-    /// `discoveredCwd`) — no file I/O, no scan. Like `closedDayRollups`, reads whatever the cache
+    /// `discoveredCwd`) — no file I/O, no scan. Like `closedDays`, reads whatever the cache
     /// currently holds (loading from disk if this is the first call this launch); call
     /// `aggregate` first if the cache might be stale. Freshness for *new* activity therefore comes
     /// from whatever last called `aggregate` (the FSEvents-triggered live-stats refresh), while
@@ -133,20 +135,12 @@ actor LiveTranscriptCache {
         return baseline
     }
 
-    /// Every calendar day strictly before today, merged across every cached file's day buckets —
-    /// the source data for permanent rollups. Reads whatever the cache currently holds (loading
-    /// from disk if this is the first call this launch) without triggering a fresh scan; call
-    /// `aggregate` first if the cache might be stale.
-    func closedDayRollups() -> [String: DayAggregate] {
+    /// Every calendar day strictly before today, merged across every cached file's day buckets and
+    /// split by model, project and session — the source data for permanent rollups. Reads whatever
+    /// the cache currently holds (loading from disk if this is the first call this launch) without
+    /// triggering a fresh scan; call `aggregate` first if the cache might be stale.
+    func closedDays() -> [String: ClosedDay] {
         let current = store ?? TranscriptCachePersistence.load(from: fileURL)
-        let today = TranscriptCache.dayKey(for: Date())
-
-        var merged: [String: DayAggregate] = [:]
-        for file in current.files.values {
-            for (day, bucket) in file.dailyBuckets where day < today {
-                merged[day, default: DayAggregate()].merge(bucket)
-            }
-        }
-        return merged
+        return DayDetailBuilder.closedDays(files: current.files, today: TranscriptCache.dayKey(for: Date()))
     }
 }
