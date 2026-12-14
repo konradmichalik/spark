@@ -31,12 +31,10 @@ struct ReportOverview: View {
                     if scope == .all { ReportProviderLegend(providers: series.providers) }
                 }
             }
-            // Antigravity alone has no plan limit, so the card would be empty.
-            if !limits.isEmpty {
-                ReportCardButton(title: "Limits", label: ReportCardText.limits(limits)) { open(.limits) } content: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(limits, id: \.provider) { ReportOverviewLimitRow(limits: $0) }
-                    }
+            ReportCardButton(title: "Limits", label: ReportCardText.limits(limits)) { open(.limits) } content: {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(limits, id: \.provider) { ReportOverviewLimitRow(limits: $0) }
+                    if limits.isEmpty { ReportNoLimitsNote() }
                 }
             }
             // Both cards are as tall as the taller one.

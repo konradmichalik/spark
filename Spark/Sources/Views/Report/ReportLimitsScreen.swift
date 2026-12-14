@@ -11,7 +11,11 @@ struct ReportLimitsScreen: View {
     var body: some View {
         ReportCard {
             VStack(alignment: .leading, spacing: 16) {
-                legend
+                if limits.isEmpty {
+                    ReportNoLimitsNote()
+                } else {
+                    legend
+                }
                 ForEach(limits, id: \.provider) { ReportLimitRow(limits: $0) }
                 if let shared = limits.first(where: \.hasHistory) {
                     let dates = shared.days.map(\.day)
@@ -96,5 +100,14 @@ private struct ReportLimitRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(name) limits")
         .accessibilityValue(limits.longSummary)
+    }
+}
+
+/// The Limits slot of a scope without plan limits (Antigravity alone), which keeps its place instead of vanishing.
+struct ReportNoLimitsNote: View {
+    var body: some View {
+        Text("Antigravity has no plan limits.")
+            .font(.system(size: 12))
+            .foregroundStyle(Theme.inkSecondary)
     }
 }
