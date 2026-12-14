@@ -964,9 +964,14 @@ final class AppState: ObservableObject {
         let upperCutoff = PeriodReport.windowEnd(period: shownPeriod, periodOffset: shownOffset, rollups: rollups, now: now)
         let statsPeriodLabel: StatsPeriod = shownPeriod == .month ? .month : .week
         let wantsCost = showApiCost
-        let recordedDays = rollups
         Task.detached {
             let stats = await LiveStatsParser.parseStats(period: statsPeriodLabel, cutoffOverride: cutoff, upperCutoff: upperCutoff)
+            // Warms the rollup store with any newly-closed day the scan above just discovered,
+            // the same way `refreshLiveStats` does — otherwise a report built right after launch
+            // (or right after midnight) can be missing yesterday's rollup. It also backfills the
+            // breakdown of older days, so the rollups are read only after it.
+            await self.updateRollups()
+            let recordedDays = await MainActor.run { self.rollups }
             // Models, projects and sessions also cover days whose transcripts Claude Code deleted.
             let breakdown = await LiveStatsParser.parseBreakdown(
                 period: statsPeriodLabel, cutoff: cutoff, upperCutoff: upperCutoff, rollups: recordedDays, fullScan: stats
@@ -987,10 +992,6 @@ final class AppState: ObservableObject {
                     sessionModelTotals: stats?.sessionTotals.mapValues(\.modelTotals) ?? [:]
                 )
             }
-            // Warms the rollup store with any newly-closed day the scan above just discovered,
-            // the same way `refreshLiveStats` does — otherwise a report built right after launch
-            // (or right after midnight) can be missing yesterday's rollup.
-            await self.updateRollups()
             await MainActor.run {
                 self.weeklyReport = PeriodReport.build(
                     rollups: self.rollups,
