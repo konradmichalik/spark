@@ -52,7 +52,7 @@ With **Forecast** enabled, Codex shows where the current session is expected to 
 - **Display**: bars or ring in the popover, what the popover shows (history, forecast, active sessions, statistics, top projects, API cost estimate with the plan price it compares with: the list price for Pro, Max and Ultra, or what you enter, in dollars without tax) and the provider tab options.
 - **Connections**: one card per provider with its status, plan, sign-in path, installed CLI version and the folder its data is read from (Codex's only while it is on). Claude's card also holds the update hint, the model weeks (Sonnet, Opus, Fable) listed under More limits, and the long-lived token, each behind a disclosure. Codex shows `codex login` and **Check again** when it has no valid sign-in.
 - **Notifications**: thresholds, events and a test notification.
-- **About**: the Spark version and update check, and the daily totals. Spark keeps one token total per day for Claude Code so reports reach back past the days Claude Code keeps its transcripts; **Export daily totals** and **Clear daily totals** manage them.
+- **About**: the Spark version and update check, and the daily totals. Spark keeps the token totals of each day for Claude Code, split by model, project and top sessions, so reports reach back past the days Claude Code keeps its transcripts, Top Projects, Top sessions and the model split included. **Export daily totals** writes the daily totals without that split, since project names can name customers. **Clear daily totals** deletes all of it.
 
 ## Notifications
 

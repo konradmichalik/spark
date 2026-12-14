@@ -76,10 +76,12 @@ enum TranscriptCache {
     /// whose cache entry already matches their on-disk mtime/size are never opened — a bounded
     /// scan (e.g. a past week) therefore costs no extra I/O over an unbounded one; the bound is
     /// applied only when summing the already-cached buckets below.
+    /// `excludingDays` leaves those day keys out as well, for days whose rollup already carries them.
     static func aggregate(
         claudeDir: URL,
         cutoff: Date?,
         upperCutoff: Date? = nil,
+        excludingDays: Set<String> = [],
         now: Date = Date(),
         store: inout TranscriptCacheStore
     ) -> TranscriptTotals {
@@ -128,7 +130,7 @@ enum TranscriptCache {
             }
 
             for (day, bucket) in updated.dailyBuckets
-            where isWithin(day: day, cutoffDayKey: cutoffDayKey, upperCutoffDayKey: upperCutoffDayKey) {
+            where isWithin(day: day, cutoffDayKey: cutoffDayKey, upperCutoffDayKey: upperCutoffDayKey) && !excludingDays.contains(day) {
                 accumulate(bucket: bucket, project: project, into: &totals)
                 if bucket.real > 0 { totals.dayTokens[day, default: 0] += bucket.real }
                 if let pathSessionId, let project {

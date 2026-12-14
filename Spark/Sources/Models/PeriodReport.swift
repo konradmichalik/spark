@@ -14,9 +14,9 @@ extension ReportPeriod: SegmentLabeled {
 /// `periodOffset` (0 = the period containing "now"). The headline totals, trend, and cache hit
 /// rate come from the same persisted `DailyRollup` data the Volume chart uses (see
 /// `VolumeDaySeries` for the shared "window ends yesterday unless today already has a rollup"
-/// convention this reuses); `modelTotals` and `topProjects` are supplied by the caller from a
-/// live scan aligned to the same window via `windowStart`/`windowEnd`, since per-model/per-project
-/// attribution isn't part of the permanent rollup.
+/// convention this reuses); `modelTotals`, `topProjects` and `topSessions` are supplied by the
+/// caller from a live scan aligned to the same window via `windowStart`/`windowEnd`, with the
+/// breakdown of rolled-up days (`DailyRollup.detail`) folded in, so they outlive deleted transcripts.
 struct PeriodReport {
     let currentPeriodTokens: Int
     let previousPeriodTokens: Int

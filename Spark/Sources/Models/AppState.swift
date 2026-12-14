@@ -765,12 +765,15 @@ final class AppState: ObservableObject {
         rollups = file.rollups
     }
 
-    /// Folds newly-closed days from the transcript cache into the permanent rollup store.
+    /// Folds newly-closed days from the transcript cache into the permanent rollup store, and
+    /// backfills the breakdown of recorded days that still lack one. Runs before pruning, so
+    /// transcripts deleted since the last launch still count toward the backfill's totals check.
     private func updateRollups() async {
-        let closedDays = await LiveTranscriptCache.shared.closedDayRollups()
+        let roots = ClaudeConfigDirectory.resolveCurrent().roots
+        let closedDays = await LiveTranscriptCache.shared.closedDays(claudeDirs: roots)
         let updated = DailyRollup.merging(closedDays, into: rollups)
 
-        if updated.count != rollups.count {
+        if updated != rollups {
             rollups = updated
             saveHistory()
         }
@@ -779,9 +782,7 @@ final class AppState: ObservableObject {
 
     /// Rollups as pretty-printed JSON, for the Settings export action.
     func exportRollupsJSON() -> Data? {
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try? encoder.encode(rollups)
+        DailyRollup.exportJSON(rollups)
     }
 
     /// Clears all permanent rollups. Does not affect the snapshot ring buffer.
@@ -964,20 +965,27 @@ final class AppState: ObservableObject {
         let upperCutoff = PeriodReport.windowEnd(period: shownPeriod, periodOffset: shownOffset, rollups: rollups, now: now)
         let statsPeriodLabel: StatsPeriod = shownPeriod == .month ? .month : .week
         let wantsCost = showApiCost
+        let recordedDays = rollups
         Task.detached {
             let stats = await LiveStatsParser.parseStats(period: statsPeriodLabel, cutoffOverride: cutoff, upperCutoff: upperCutoff)
+            // Models, projects and sessions also cover days whose transcripts Claude Code deleted.
+            let breakdown = await LiveStatsParser.parseBreakdown(
+                period: statsPeriodLabel, cutoff: cutoff, upperCutoff: upperCutoff, rollups: recordedDays, fullScan: stats
+            )
             // Every project of the period, so the All scope's merge with Codex sees each Claude share.
-            let topProjects = stats.map { $0.topProjects(limit: $0.projectTotals.count) } ?? []
-            let topSessions = stats?.topSessions(limit: ReportBreakdown.sessionLimit) ?? []
+            let topProjects = breakdown.map { $0.topProjects(limit: $0.projectTotals.count) } ?? []
+            let topSessions = breakdown?.topSessions(limit: ReportBreakdown.sessionLimit) ?? []
             let sessionCount = stats?.sessionCount ?? 0
-            let modelTotals = stats?.modelTotals ?? [:]
+            let modelTotals = breakdown?.modelTotals ?? [:]
             let dayTokens = stats?.dayTokens ?? [:]
             var costSummary: CostSummary?
-            if wantsCost, let stats, let prices = await PricingClient.currentTable() {
+            // Model cost includes days whose transcripts are gone; project and session cost cannot,
+            // since a rollup keeps no model split per project or session.
+            if wantsCost, let breakdown, let prices = await PricingClient.currentTable() {
                 costSummary = prices.summary(
-                    modelTotals: stats.modelTokenTotals,
-                    projectModelTotals: stats.projectModelTotals,
-                    sessionModelTotals: stats.sessionTotals.mapValues(\.modelTotals)
+                    modelTotals: breakdown.modelTokenTotals,
+                    projectModelTotals: stats?.projectModelTotals ?? [:],
+                    sessionModelTotals: stats?.sessionTotals.mapValues(\.modelTotals) ?? [:]
                 )
             }
             // Warms the rollup store with any newly-closed day the scan above just discovered,
