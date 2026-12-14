@@ -77,26 +77,12 @@ struct MenuBarView: View {
                 // Without a Claude sign-in the popover still opens, so Codex stays one tab away.
                 NotConnectedScreen()
                 NotConnectedFooter(codexIsActive: codex.isActive)
-            } else if screen == .overview {
-                overview
-                PopoverFooter(lastUpdated: lastUpdated, isLoading: isLoading, onRefresh: refresh)
             } else {
-                DetailScreen(screen: screen, provider: provider)
+                ProviderScreen(screen: screen, provider: provider) { screen = $0 }
+                if screen == .overview {
+                    PopoverFooter(lastUpdated: lastUpdated, isLoading: isLoading, onRefresh: refresh)
+                }
             }
-        }
-    }
-
-    @ViewBuilder
-    private var overview: some View {
-        switch provider {
-        case .claude:
-            ClaudeOverview { screen = $0 }
-        case .codex:
-            CodexOverview(
-                codex: codex, warning: state.warningThreshold, critical: state.criticalThreshold,
-                style: state.usageDisplayStyle, showStats: state.showStats, showGraph: state.showGraph,
-                showProjection: state.showProjection
-            ) { screen = $0 }
         }
     }
 
