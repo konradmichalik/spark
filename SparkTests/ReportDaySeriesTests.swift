@@ -13,7 +13,8 @@ final class ReportDaySeriesTests: XCTestCase {
         _ scope: ReportScope, claude: [String: Int]? = nil, codex: [String: Int]? = nil, now: String = "2026-08-20"
     ) -> ReportDaySeries {
         ReportDaySeries.make(
-            claude: claude ?? self.claude, codex: codex ?? self.codex, scope: scope,
+            data: ReportFixtures.data(days: claude ?? self.claude, codex: CodexReportData(dayTokens: codex ?? self.codex, modelTokens: [:])),
+            scope: scope,
             start: TestCalendar.date("2026-08-10"), end: TestCalendar.date("2026-08-23"),
             now: TestCalendar.date(now), calendar: calendar, locale: locale
         )

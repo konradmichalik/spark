@@ -7,7 +7,7 @@ struct ReportBreakdownScreen: View {
     @Binding var tab: ReportBreakdownTab
     let scope: ReportScope
     let report: PeriodReport
-    let codex: CodexReportData?
+    let providers: [ProviderReportData]
 
     @State private var isExpanded = false
 
@@ -16,7 +16,7 @@ struct ReportBreakdownScreen: View {
     private static let scrollHeight: CGFloat = 400
 
     var body: some View {
-        let rows = ReportBreakdown.rows(tab, scope: scope, report: report, codex: codex)
+        let rows = ReportBreakdown.rows(tab, scope: scope, report: report, data: providers)
         ReportCard {
             VStack(alignment: .leading, spacing: 12) {
                 PaperSegments(selection: $tab, options: ReportBreakdownTab.allCases, fillsWidth: true, label: "Breakdown")

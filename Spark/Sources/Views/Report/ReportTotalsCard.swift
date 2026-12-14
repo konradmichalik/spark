@@ -7,7 +7,7 @@ struct ReportTotalsCard: View {
     @EnvironmentObject private var state: AppState
     let report: PeriodReport
     let scope: ReportScope
-    let codex: CodexReportData?
+    let providers: [ProviderReportData]
     let showApiCost: Bool
     /// The scope's fresh tokens per day, rolled-up days included, for the average per active day.
     let dayTokens: [String: Int]
@@ -17,7 +17,7 @@ struct ReportTotalsCard: View {
     private static let cacheHitRateWarningThreshold = 0.9
     private static let sideWidth: CGFloat = 150
 
-    private var totals: ScopedTotals { ReportScoping.totals(scope, report: report, codex: codex) }
+    private var totals: ScopedTotals { ReportScoping.totals(scope, data: providers) }
 
     var body: some View {
         ReportCard {
@@ -38,7 +38,7 @@ struct ReportTotalsCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     if scope == .all {
                         Rectangle().fill(Theme.hairline).frame(height: 1)
-                        ReportProviderSplit(shares: ReportScoping.providerSplit(report: report, codex: codex))
+                        ReportProviderSplit(shares: ReportScoping.providerSplit(data: providers))
                     }
                 }
                 cacheWarning
@@ -103,7 +103,7 @@ struct ReportTotalsCard: View {
     }
 
     private var sessions: some View {
-        let count = ReportScoping.sessionCount(scope, report: report, codex: codex)
+        let count = ReportScoping.sessionCount(scope, data: providers)
         return ReportFigure(label: "SESSIONS", tooltip: "Sessions with activity in this period.", spoken: String(count)) {
             DotoValue(parts: UsageFormat.count(count), size: 28)
         }

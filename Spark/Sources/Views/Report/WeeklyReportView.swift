@@ -29,7 +29,7 @@ struct WeeklyReportView: View {
             if let report = state.weeklyReport, screen != .overview || codexShown {
                 ReportScopeBar(
                     selection: $selectedScope, screen: $screen, scope: scope, showsFilter: codexShown,
-                    tokens: { ReportScoping.totals($0, report: report, codex: codexData).current }
+                    tokens: { ReportScoping.totals($0, data: providerData(report)).current }
                 )
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -80,6 +80,12 @@ struct WeeklyReportView: View {
     }
 
     /// Codex counts once it is active, or when signed out but its local files still hold use.
+    /// Every provider's numbers for the shown period, in the order the report lists them.
+    private func providerData(_ report: PeriodReport) -> [ProviderReportData] {
+        let claudeDays = ReportScoping.persistedDayTokens(rollups: state.rollups, live: report.dayTokens)
+        return [.claude(report, dayTokens: claudeDays), .codex(codexData, report: report)]
+    }
+
     private var codexShown: Bool { codex.isActive || codexData?.hasUse == true }
 
     private var isLoadingCodexData: Bool { codex.isEnabled && codexLoadedKey != codexLoadKey }
@@ -111,7 +117,7 @@ struct WeeklyReportView: View {
     @ViewBuilder
     private var content: some View {
         if let report = state.weeklyReport, report.hasData || codexData?.hasUse == true {
-            screenContent(ReportData(report: report, scope: scope, codex: codexData, state: state, codexState: codex))
+            screenContent(ReportData(report: report, scope: scope, providers: providerData(report), state: state, codexState: codex))
         } else if state.weeklyReport == nil {
             // Covers the gap before `.task` fires and the load itself.
             ProgressView()
@@ -128,7 +134,7 @@ struct WeeklyReportView: View {
         switch screen {
         case .overview:
             ReportOverview(
-                report: data.report, scope: scope, codex: codexData, series: data.series, limits: data.limits,
+                report: data.report, scope: scope, providers: data.providers, series: data.series, limits: data.limits,
                 dayTokens: data.dayTokens, showApiCost: state.showApiCost, open: { screen = $0 },
                 openBreakdown: { tab in
                     breakdownTab = tab
@@ -143,7 +149,7 @@ struct WeeklyReportView: View {
         case .limits:
             ReportLimitsScreen(limits: data.limits, period: data.report.period)
         case .breakdown:
-            ReportBreakdownScreen(tab: $breakdownTab, scope: scope, report: data.report, codex: codexData)
+            ReportBreakdownScreen(tab: $breakdownTab, scope: scope, report: data.report, providers: data.providers)
         }
     }
 
@@ -199,17 +205,18 @@ struct WeeklyReportView: View {
 @MainActor
 private struct ReportData {
     let report: PeriodReport
+    let providers: [ProviderReportData]
     /// The scope's fresh tokens per day. Rollups outlive deleted transcripts, so they count too.
     let dayTokens: [String: Int]
     let series: ReportDaySeries
     let limits: [ReportLimits]
 
-    init(report: PeriodReport, scope: ReportScope, codex: CodexReportData?, state: AppState, codexState: CodexState) {
-        let claude = ReportScoping.persistedDayTokens(rollups: state.rollups, live: report.dayTokens)
+    init(report: PeriodReport, scope: ReportScope, providers: [ProviderReportData], state: AppState, codexState: CodexState) {
         let range = ReportDaySeries.range(for: report)
         self.report = report
-        dayTokens = ReportScoping.dayTokens(scope, claude: claude, codex: codex?.dayTokens ?? [:])
-        series = ReportDaySeries.make(claude: claude, codex: codex?.dayTokens ?? [:], scope: scope, start: range.start, end: range.end)
+        self.providers = providers
+        dayTokens = ReportScoping.dayTokens(scope, data: providers)
+        series = ReportDaySeries.make(data: providers, scope: scope, start: range.start, end: range.end)
         let sources: [any UsageSource] = [state, codexState]
         limits = scope.providers.map { provider in
             ReportLimits.make(

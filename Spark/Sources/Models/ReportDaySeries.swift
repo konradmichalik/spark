@@ -34,15 +34,18 @@ struct ReportDaySeries: Equatable, Sendable {
     /// `claude` and `codex` are fresh tokens per day key; the scope leaves out the provider it
     /// does not cover.
     static func make(
-        claude: [String: Int], codex: [String: Int], scope: ReportScope, start: Date, end: Date,
+        data: [ProviderReportData], scope: ReportScope, start: Date, end: Date,
         now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
     ) -> ReportDaySeries {
         let today = calendar.startOfDay(for: now)
+        func dayTokens(of provider: UsageProvider, on key: String) -> Int {
+            scope.includes(provider) ? data.first { $0.provider == provider }?.dayTokens[key] ?? 0 : 0
+        }
         let tokens = calendar.dayStarts(from: calendar.startOfDay(for: start), through: calendar.startOfDay(for: end))
             .map { date in
                 let key = TranscriptCache.dayKey(for: date, calendar: calendar)
                 return DayTokens(
-                    date: date, key: key, claude: scope.includes(.claude) ? claude[key] ?? 0 : 0, codex: scope.includes(.codex) ? codex[key] ?? 0 : 0
+                    date: date, key: key, claude: dayTokens(of: .claude, on: key), codex: dayTokens(of: .codex, on: key)
                 )
             }
         // Today is not over, so it neither shapes the average nor is compared with it.

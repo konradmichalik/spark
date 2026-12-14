@@ -24,13 +24,7 @@ extension ProviderReportData {
             provider: .claude, currentTokens: report.currentPeriodTokens, previousTokens: report.previousPeriodTokens,
             dayTokens: dayTokens, sessionCount: report.sessionCount,
             models: ModelRow.rows(from: report.modelTotals, costByModel: report.costSummary?.byModel),
-            projects: report.topProjects.map { project in
-                let path = project.cwd.map(ReportScoping.normalizedPath)
-                return ReportProjectRow(
-                    id: path ?? project.key, name: project.displayName, path: path, tokens: project.tokens,
-                    providers: [.claude], claudeKeys: [project.key]
-                )
-            },
+            projects: report.topProjects.map(ReportProjectRow.init(claude:)),
             topSessions: report.topSessions
         )
     }
@@ -58,6 +52,17 @@ extension ProviderReportData {
                 )
             },
             topSessions: data.topSessions
+        )
+    }
+}
+
+extension ReportProjectRow {
+    /// A Claude project keyed by its working directory, or by Claude's project key when no transcript named one.
+    init(claude project: ProjectUsage) {
+        let path = project.cwd.map(ReportScoping.normalizedPath)
+        self.init(
+            id: path ?? project.key, name: project.displayName, path: path, tokens: project.tokens,
+            providers: [.claude], claudeKeys: [project.key]
         )
     }
 }

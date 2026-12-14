@@ -6,7 +6,7 @@ import SwiftUI
 struct ReportOverview: View {
     let report: PeriodReport
     let scope: ReportScope
-    let codex: CodexReportData?
+    let providers: [ProviderReportData]
     let series: ReportDaySeries
     /// One per provider in the scope, Claude first.
     let limits: [ReportLimits]
@@ -18,7 +18,7 @@ struct ReportOverview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ReportTotalsCard(report: report, scope: scope, codex: codex, showApiCost: showApiCost, dayTokens: dayTokens)
+            ReportTotalsCard(report: report, scope: scope, providers: providers, showApiCost: showApiCost, dayTokens: dayTokens)
             ReportCardButton(title: "Activity", label: ReportCardText.activity(series)) { open(.activity) } content: {
                 VStack(alignment: .leading, spacing: 10) {
                     ReportDayColumns(series: series, scope: scope, period: report.period)
@@ -46,7 +46,7 @@ struct ReportOverview: View {
     }
 
     private func breakdownCard(_ tab: ReportBreakdownTab) -> some View {
-        let rows = ReportBreakdown.rows(tab, scope: scope, report: report, codex: codex)
+        let rows = ReportBreakdown.rows(tab, scope: scope, report: report, data: providers)
         return ReportCardButton(title: tab.segmentLabel, label: ReportCardText.breakdown(tab, rows: rows)) {
             openBreakdown(tab)
         } content: {

@@ -63,14 +63,14 @@ final class ReportOverviewScopingTests: XCTestCase {
     private let codex = CodexReportData(dayTokens: ["2026-08-16": 300, "2026-08-01": 999], modelTokens: [:], sessionCount: 3)
 
     func testSessionsAddUpPerScope() {
-        XCTAssertEqual(ReportScoping.sessionCount(.all, report: report(), codex: codex), 10)
-        XCTAssertEqual(ReportScoping.sessionCount(.only(.claude), report: report(), codex: codex), 7)
-        XCTAssertEqual(ReportScoping.sessionCount(.only(.codex), report: report(), codex: codex), 3)
-        XCTAssertEqual(ReportScoping.sessionCount(.all, report: report(), codex: nil), 7)
+        XCTAssertEqual(ReportScoping.sessionCount(.all, data: ReportFixtures.periods(report(), codex: codex)), 10)
+        XCTAssertEqual(ReportScoping.sessionCount(.only(.claude), data: ReportFixtures.periods(report(), codex: codex)), 7)
+        XCTAssertEqual(ReportScoping.sessionCount(.only(.codex), data: ReportFixtures.periods(report(), codex: codex)), 3)
+        XCTAssertEqual(ReportScoping.sessionCount(.all, data: ReportFixtures.periods(report(), codex: nil)), 7)
     }
 
     func testTheSplitSharesThePeriodsTokensClaudeFirst() {
-        let split = ReportScoping.providerSplit(report: report(), codex: codex, calendar: calendar)
+        let split = ReportScoping.providerSplit(data: ReportFixtures.periods(report(), codex: codex, calendar: calendar))
 
         XCTAssertEqual(split.map(\.provider), [.claude, .codex])
         XCTAssertEqual(split.map(\.tokens), [1000, 300])
@@ -79,7 +79,7 @@ final class ReportOverviewScopingTests: XCTestCase {
     }
 
     func testASplitWithoutTokensSharesNothing() {
-        let split = ReportScoping.providerSplit(report: report(claude: 0), codex: nil, calendar: calendar)
+        let split = ReportScoping.providerSplit(data: ReportFixtures.periods(report(claude: 0), codex: nil, calendar: calendar))
 
         XCTAssertEqual(split.map(\.percent), [0, 0])
     }
@@ -112,7 +112,8 @@ final class ReportOverviewDaysTests: XCTestCase {
 
     private func series(_ claude: [String: Int]) -> ReportDaySeries {
         ReportDaySeries.make(
-            claude: claude, codex: [:], scope: .only(.claude), start: TestCalendar.date("2026-08-10"), end: TestCalendar.date("2026-08-16"),
+            data: ReportFixtures.data(days: claude), scope: .only(.claude),
+            start: TestCalendar.date("2026-08-10"), end: TestCalendar.date("2026-08-16"),
             now: TestCalendar.date("2026-08-16"), calendar: calendar, locale: locale
         )
     }
