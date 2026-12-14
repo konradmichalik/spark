@@ -192,6 +192,12 @@ struct SessionTotals: Equatable, Sendable {
     var real = 0
     var modelTotals: [String: ModelTokenTotals] = [:]
     var activity: ActivitySpan?
+
+    /// Adds one file's or one day's share. The span joins the session's span so far.
+    mutating func add(real: Int, activity: ActivitySpan?) {
+        self.real += real
+        self.activity = activity?.including(self.activity) ?? self.activity
+    }
 }
 
 // MARK: - Aggregated totals
@@ -220,11 +226,10 @@ struct TranscriptTotals: Equatable, Sendable {
 
     mutating func addSession(_ sessionId: String, project: String, bucket: DayAggregate, activity: ActivitySpan?) {
         var session = sessionTotals[sessionId] ?? SessionTotals(projectKey: project)
-        session.real += bucket.real
+        session.add(real: bucket.real, activity: activity)
         for (model, totals) in bucket.perModel {
             session.modelTotals[model, default: ModelTokenTotals()].merge(totals)
         }
-        session.activity = activity?.including(session.activity) ?? session.activity
         sessionTotals[sessionId] = session
     }
 
