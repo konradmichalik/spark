@@ -82,8 +82,13 @@ enum ReportScoping {
         scope == .all ? "Claude only. \(text)" : text
     }
 
-    static func dayTokens(_ scope: ReportScope, claude: [String: Int], codex: [String: Int]) -> [String: Int] {
-        (scope.includes(.claude) ? claude : [:]).merging(scope.includes(.codex) ? codex : [:], uniquingKeysWith: +)
+    /// The data of the providers a scope adds up.
+    private static func included(_ scope: ReportScope, _ data: [ProviderReportData]) -> [ProviderReportData] {
+        data.filter { scope.includes($0.provider) }
+    }
+
+    static func dayTokens(_ scope: ReportScope, data: [ProviderReportData]) -> [String: Int] {
+        included(scope, data).reduce(into: [:]) { $0.merge($1.dayTokens, uniquingKeysWith: +) }
     }
 
     /// Claude's fresh tokens per day from the rollups and the live scan. Rollups outlive deleted
@@ -99,41 +104,30 @@ enum ReportScoping {
         return dayTokens.filter { $0.key >= first && $0.key <= last && $0.value > 0 }.count
     }
 
-    static func totals(_ scope: ReportScope, report: PeriodReport, codex: CodexReportData?, calendar: Calendar = .current) -> ScopedTotals {
-        let claudeShare = !scope.includes(.claude) ? (0, 0) : (report.currentPeriodTokens, report.previousPeriodTokens)
-        let codexShare = !scope.includes(.codex) ? (0, 0) : (
-            codex?.tokens(from: report.rangeStart, to: report.rangeEnd, calendar: calendar) ?? 0,
-            codex?.tokens(from: report.previousStart, to: report.previousEnd, calendar: calendar) ?? 0
-        )
-        let current = claudeShare.0 + codexShare.0
-        let previous = claudeShare.1 + codexShare.1
+    static func totals(_ scope: ReportScope, data: [ProviderReportData]) -> ScopedTotals {
+        let shown = included(scope, data)
+        let current = shown.reduce(0) { $0 + $1.currentTokens }
+        let previous = shown.reduce(0) { $0 + $1.previousTokens }
         let trend = previous > 0 ? Double(current - previous) / Double(previous) * 100 : nil
         return ScopedTotals(current: current, previous: previous, trendPercent: trend)
     }
 
-    /// Sessions with activity in the period, both providers added up in All.
-    static func sessionCount(_ scope: ReportScope, report: PeriodReport, codex: CodexReportData?) -> Int {
-        (scope.includes(.claude) ? report.sessionCount : 0) + (scope.includes(.codex) ? codex?.sessionCount ?? 0 : 0)
+    /// Sessions with activity in the period, the providers added up in All.
+    static func sessionCount(_ scope: ReportScope, data: [ProviderReportData]) -> Int {
+        included(scope, data).reduce(0) { $0 + $1.sessionCount }
     }
 
-    /// The tokens of All split into Claude and Codex, Claude first, each with its share in percent.
-    static func providerSplit(report: PeriodReport, codex: CodexReportData?, calendar: Calendar = .current) -> [ReportProviderShare] {
-        let tokens = UsageProvider.allCases.map { provider in
-            (provider, totals(.only(provider), report: report, codex: codex, calendar: calendar).current)
+    /// The tokens of All split by provider, each with its share in percent.
+    static func providerSplit(data: [ProviderReportData]) -> [ReportProviderShare] {
+        let total = data.reduce(0) { $0 + $1.currentTokens }
+        return UsageProvider.allCases.map { provider in
+            let tokens = data.first { $0.provider == provider }?.currentTokens ?? 0
+            return ReportProviderShare(provider: provider, tokens: tokens, percent: StatisticsText.share(tokens, of: total))
         }
-        let total = tokens.reduce(0) { $0 + $1.1 }
-        return tokens.map { ReportProviderShare(provider: $0.0, tokens: $0.1, percent: StatisticsText.share($0.1, of: total)) }
     }
 
-    static func modelRows(_ scope: ReportScope, claude: [ModelRow], codex: CodexReportData?) -> [ModelRow] {
-        let claudeRows = scope.includes(.claude) ? claude : []
-        let codexRows = !scope.includes(.codex) ? [] : (codex?.modelTokens ?? [:]).filter { $0.value > 0 }.map { model, tokens in
-            ModelRow(
-                id: "codex-\(model)", label: model, tokens: tokens, family: .other, cost: nil,
-                versions: [ModelRow.Version(label: model, tokens: tokens, cost: nil)], providers: [.codex]
-            )
-        }
-        return (claudeRows + codexRows).enumerated()
+    static func modelRows(_ scope: ReportScope, data: [ProviderReportData]) -> [ModelRow] {
+        included(scope, data).flatMap(\.models).enumerated()
             .sorted { $0.element.tokens != $1.element.tokens ? $0.element.tokens > $1.element.tokens : $0.offset < $1.offset }
             .map(\.element)
     }
@@ -141,22 +135,8 @@ enum ReportScoping {
     /// The scope's projects, largest first. In All a working directory both providers used is one
     /// row: Claude's `cwd` and Codex's keys are both the directory the CLI ran in. A Claude
     /// project whose transcripts never named a `cwd` cannot be matched and stays its own row.
-    static func projectRows(_ scope: ReportScope, claude: [ProjectUsage], codex: CodexReportData?) -> [ReportProjectRow] {
-        let claudeRows: [ReportProjectRow] = !scope.includes(.claude) ? [] : claude.map { project in
-            let path = project.cwd.map(normalizedPath)
-            return ReportProjectRow(
-                id: path ?? project.key, name: project.displayName, path: path, tokens: project.tokens,
-                providers: [.claude], claudeKeys: [project.key]
-            )
-        }
-        let codexRows: [ReportProjectRow] = !scope.includes(.codex) ? [] : (codex?.projectTokens ?? [:]).filter { $0.value > 0 }.map { key, tokens in
-            let path = normalizedPath(key)
-            return ReportProjectRow(
-                id: path, name: ProjectFamily.displayName(forKey: path, cwd: path), path: path, tokens: tokens,
-                providers: [.codex], claudeKeys: []
-            )
-        }
-        let byDirectory = Dictionary(grouping: claudeRows + codexRows, by: \.id)
+    static func projectRows(_ scope: ReportScope, data: [ProviderReportData]) -> [ReportProjectRow] {
+        let byDirectory = Dictionary(grouping: included(scope, data).flatMap(\.projects), by: \.id)
         let merged: [ReportProjectRow] = byDirectory.values.compactMap { rows in
             rows.dropFirst().reduce(rows.first) { merged, row in merged?.merging(row) }
         }
@@ -164,7 +144,7 @@ enum ReportScoping {
     }
 
     /// The CLIs write the directory as the shell had it; only a trailing slash differs in practice.
-    private static func normalizedPath(_ path: String) -> String {
+    static func normalizedPath(_ path: String) -> String {
         path.count > 1 && path.hasSuffix("/") ? normalizedPath(String(path.dropLast())) : path
     }
 }

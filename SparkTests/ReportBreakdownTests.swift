@@ -17,7 +17,7 @@ final class ReportBreakdownTests: XCTestCase {
         let claude = ModelRow.rows(from: ["claude-opus-4-1": 600, "claude-sonnet-4-5": 100])
         let codex = CodexReportData(dayTokens: [:], modelTokens: ["gpt-5.5": 300])
 
-        let rows = ReportBreakdown.models(.all, claude: claude, codex: codex, locale: english)
+        let rows = ReportBreakdown.models(.all, data: ReportFixtures.data(models: claude, codex: codex), locale: english)
 
         XCTAssertEqual(rows.map(\.name), ["Opus", "gpt-5.5", "Sonnet"])
         XCTAssertEqual(rows.map(\.detail), ["60%", "30%", "10%"])
@@ -30,7 +30,7 @@ final class ReportBreakdownTests: XCTestCase {
     func testLogosOnlyInAll() {
         let claude = ModelRow.rows(from: ["claude-opus-4-1": 600])
 
-        let rows = ReportBreakdown.models(.only(.claude), claude: claude, codex: nil, locale: english)
+        let rows = ReportBreakdown.models(.only(.claude), data: ReportFixtures.data(models: claude, codex: nil), locale: english)
 
         XCTAssertEqual(rows.map(\.providers), [[]])
     }
@@ -38,7 +38,7 @@ final class ReportBreakdownTests: XCTestCase {
     func testTinyShareReadsBelowOnePercent() {
         let claude = ModelRow.rows(from: ["claude-opus-4-1": 1000, "claude-sonnet-4-5": 2])
 
-        let rows = ReportBreakdown.models(.only(.claude), claude: claude, codex: nil, locale: english)
+        let rows = ReportBreakdown.models(.only(.claude), data: ReportFixtures.data(models: claude, codex: nil), locale: english)
 
         XCTAssertEqual(rows.last?.detail, "<1%")
     }
@@ -51,7 +51,7 @@ final class ReportBreakdownTests: XCTestCase {
         let codex = CodexReportData(dayTokens: [:], modelTokens: [:], projectTokens: ["/work/app/": 200, "/work/cli": 50])
         let summary = cost(byProject: ["-work-app": 12.5, "-work-site": 1])
 
-        let rows = ReportBreakdown.projects(.all, claude: claude, cost: summary, codex: codex, locale: english)
+        let rows = ReportBreakdown.projects(.all, data: ReportFixtures.data(projects: claude, codex: codex), cost: summary, locale: english)
 
         XCTAssertEqual(rows.map(\.name), ["app", "site", "cli"])
         XCTAssertEqual(rows.map(\.providers), [[.claude, .codex], [.claude], [.codex]])
@@ -66,7 +66,9 @@ final class ReportBreakdownTests: XCTestCase {
         let claude = [ProjectUsage(key: "-work-app", displayName: "app", tokens: 600, cwd: "/work/app")]
         let codex = CodexReportData(dayTokens: [:], modelTokens: [:], projectTokens: ["/work/app": 200])
 
-        let rows = ReportBreakdown.projects(.only(.codex), claude: claude, cost: cost(byProject: ["-work-app": 3]), codex: codex, locale: english)
+        let rows = ReportBreakdown.projects(
+            .only(.codex), data: ReportFixtures.data(projects: claude, codex: codex), cost: cost(byProject: ["-work-app": 3]), locale: english
+        )
 
         XCTAssertEqual(rows.map(\.tooltip), ["200 tokens"])
         XCTAssertEqual(rows.map(\.providers), [[]])
@@ -77,7 +79,8 @@ final class ReportBreakdownTests: XCTestCase {
         let codex = CodexReportData(dayTokens: [:], modelTokens: [:], topSessions: [session("x1", 950), session("x2", 50)])
 
         let rows = ReportBreakdown.sessions(
-            .all, claude: claude, cost: cost(bySession: ["c10": 2]), codex: codex, locale: english, timeZone: berlin
+            .all, data: ReportFixtures.data(sessions: claude, codex: codex), cost: cost(bySession: ["c10": 2]),
+            locale: english, timeZone: berlin
         )
 
         XCTAssertEqual(rows.count, 10)
@@ -91,9 +94,9 @@ final class ReportBreakdownTests: XCTestCase {
 
     func testSessionDetailIsStartAndDuration() {
         let start = TestCalendar.date("2026-08-20", time: "14:20")
+        let sessions = [session("a", 10, start: start, duration: 7500), session("b", 5, start: start, duration: 30)]
         let rows = ReportBreakdown.sessions(
-            .only(.claude), claude: [session("a", 10, start: start, duration: 7500), session("b", 5, start: start, duration: 30)],
-            cost: nil, codex: nil, locale: english, timeZone: berlin
+            .only(.claude), data: ReportFixtures.data(sessions: sessions), cost: nil, locale: english, timeZone: berlin
         )
 
         XCTAssertEqual(rows.map(\.detail), ["Thu 2:20\u{202F}PM \u{00B7} 2h 5m", "Thu 2:20\u{202F}PM"])
@@ -106,9 +109,12 @@ final class ReportBreakdownTests: XCTestCase {
             topSessions: [session("a", 10)]
         )
 
-        XCTAssertEqual(ReportBreakdown.rows(.models, scope: .only(.claude), report: report, codex: nil).map(\.name), ["Opus"])
-        XCTAssertEqual(ReportBreakdown.rows(.projects, scope: .only(.claude), report: report, codex: nil).map(\.name), ["app"])
-        XCTAssertEqual(ReportBreakdown.rows(.sessions, scope: .only(.claude), report: report, codex: nil).map(\.name), ["app-a"])
-        XCTAssertEqual(ReportBreakdown.rows(.sessions, scope: .only(.codex), report: report, codex: nil), [])
+        func rows(_ tab: ReportBreakdownTab, _ scope: ReportScope) -> [ReportBreakdownRow] {
+            ReportBreakdown.rows(tab, scope: scope, report: report, data: ReportFixtures.periods(report, codex: nil))
+        }
+        XCTAssertEqual(rows(.models, .only(.claude)).map(\.name), ["Opus"])
+        XCTAssertEqual(rows(.projects, .only(.claude)).map(\.name), ["app"])
+        XCTAssertEqual(rows(.sessions, .only(.claude)).map(\.name), ["app-a"])
+        XCTAssertEqual(rows(.sessions, .only(.codex)), [])
     }
 }

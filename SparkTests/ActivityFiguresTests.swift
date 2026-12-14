@@ -13,7 +13,7 @@ final class ActivityFiguresTests: XCTestCase {
         let days = calendar.dayStarts(from: calendar.startOfDay(for: date(start)), through: calendar.startOfDay(for: date(end))).map { day in
             let key = TranscriptCache.dayKey(for: day, calendar: calendar)
             return ReportDay(
-                date: day, key: key, claude: tokens[key] ?? 0, codex: 0, isToday: day == todayStart, isFuture: day > todayStart, note: nil
+                date: day, key: key, tokens: [.claude: tokens[key] ?? 0, .codex: 0], isToday: day == todayStart, isFuture: day > todayStart, note: nil
             )
         }
         return ActivityFigures(days: days)
@@ -71,10 +71,11 @@ final class ActivityFiguresTests: XCTestCase {
     func testScopeSumsFeedTheFigures() {
         let claude = ["2026-10-05": 10, "2026-10-06": 10]
         let codex = ["2026-10-06": 5, "2026-10-07": 40]
-        let all = figures("2026-10-05", "2026-10-11", today: "2026-10-11", ReportScoping.dayTokens(.all, claude: claude, codex: codex))
+        let data = ReportFixtures.days(claude, codex: codex)
+        let all = figures("2026-10-05", "2026-10-11", today: "2026-10-11", ReportScoping.dayTokens(.all, data: data))
         XCTAssertEqual(all.longestStreak, 3)
         XCTAssertEqual(all.busiest?.key, "2026-10-07")
-        let claudeDays = ReportScoping.dayTokens(.only(.claude), claude: claude, codex: codex)
+        let claudeDays = ReportScoping.dayTokens(.only(.claude), data: data)
         let claudeOnly = figures("2026-10-05", "2026-10-11", today: "2026-10-11", claudeDays)
         XCTAssertEqual(claudeOnly.activeDays, 2)
         XCTAssertEqual(claudeOnly.busiest?.key, "2026-10-06")

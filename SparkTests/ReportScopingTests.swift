@@ -36,21 +36,22 @@ final class ReportScopingTests: XCTestCase {
     func testDayTokensCombineByScope() {
         let claude = ["a": 10, "b": 5]
         let other = ["b": 1, "c": 2]
-        XCTAssertEqual(ReportScoping.dayTokens(.all, claude: claude, codex: other), ["a": 10, "b": 6, "c": 2])
-        XCTAssertEqual(ReportScoping.dayTokens(.only(.claude), claude: claude, codex: other), claude)
-        XCTAssertEqual(ReportScoping.dayTokens(.only(.codex), claude: claude, codex: other), other)
+        let data = ReportFixtures.days(claude, codex: other)
+        XCTAssertEqual(ReportScoping.dayTokens(.all, data: data), ["a": 10, "b": 6, "c": 2])
+        XCTAssertEqual(ReportScoping.dayTokens(.only(.claude), data: data), claude)
+        XCTAssertEqual(ReportScoping.dayTokens(.only(.codex), data: data), other)
     }
 
     func testTotalsPerScope() {
         let report = report(claudeCurrent: 1000, claudePrevious: 500)
-        let claudeOnly = ReportScoping.totals(.only(.claude), report: report, codex: codex, calendar: calendar)
+        let claudeOnly = ReportScoping.totals(.only(.claude), data: ReportFixtures.periods(report, codex: codex, calendar: calendar))
         XCTAssertEqual(claudeOnly.current, 1000)
         XCTAssertEqual(claudeOnly.trendPercent, 100)
-        let all = ReportScoping.totals(.all, report: report, codex: codex, calendar: calendar)
+        let all = ReportScoping.totals(.all, data: ReportFixtures.periods(report, codex: codex, calendar: calendar))
         XCTAssertEqual(all.current, 1300, "Codex tokens of today and of before the previous week stay out")
         XCTAssertEqual(all.previous, 600)
         XCTAssertEqual(all.trendPercent ?? 0, 116.666, accuracy: 0.01)
-        let codexOnly = ReportScoping.totals(.only(.codex), report: report, codex: codex, calendar: calendar)
+        let codexOnly = ReportScoping.totals(.only(.codex), data: ReportFixtures.periods(report, codex: codex, calendar: calendar))
         XCTAssertEqual([codexOnly.current, codexOnly.previous], [300, 100])
         XCTAssertEqual(codexOnly.trendPercent, 200)
     }
@@ -58,13 +59,13 @@ final class ReportScopingTests: XCTestCase {
     func testNoPreviousCodexTokensMeansNoTrend() {
         let report = report(claudeCurrent: 1000, claudePrevious: 0)
         let onlyCurrent = CodexReportData(dayTokens: ["2026-08-16": 300], modelTokens: [:])
-        XCTAssertNil(ReportScoping.totals(.only(.codex), report: report, codex: onlyCurrent, calendar: calendar).trendPercent)
-        XCTAssertNil(ReportScoping.totals(.all, report: report, codex: onlyCurrent, calendar: calendar).trendPercent)
+        XCTAssertNil(ReportScoping.totals(.only(.codex), data: ReportFixtures.periods(report, codex: onlyCurrent, calendar: calendar)).trendPercent)
+        XCTAssertNil(ReportScoping.totals(.all, data: ReportFixtures.periods(report, codex: onlyCurrent, calendar: calendar)).trendPercent)
     }
 
     func testUnloadedCodexCountsAsNothing() {
         let report = report(claudeCurrent: 1000, claudePrevious: 500)
-        XCTAssertEqual(ReportScoping.totals(.all, report: report, codex: nil, calendar: calendar).current, 1000)
+        XCTAssertEqual(ReportScoping.totals(.all, data: ReportFixtures.periods(report, codex: nil, calendar: calendar)).current, 1000)
     }
 
     func testScopeIncludesTheProvidersItAddsUp() {
@@ -95,16 +96,17 @@ final class ReportScopingTests: XCTestCase {
 
     func testModelRowsMergeLargestFirst() {
         let claudeRows = ModelRow.rows(from: ["claude-opus-4-5": 200, "claude-sonnet-4-5": 50])
-        let all = ReportScoping.modelRows(.all, claude: claudeRows, codex: codex)
+        let all = ReportScoping.modelRows(.all, data: ReportFixtures.data(models: claudeRows, codex: codex))
         XCTAssertEqual(all.map(\.tokens), [300, 200, 100, 50])
         XCTAssertEqual(all.map(\.label), ["gpt-5.5", "Opus", "gpt-5.5-codex", "Sonnet"])
-        XCTAssertEqual(ReportScoping.modelRows(.only(.codex), claude: claudeRows, codex: codex).map(\.label), ["gpt-5.5", "gpt-5.5-codex"])
-        XCTAssertEqual(ReportScoping.modelRows(.only(.claude), claude: claudeRows, codex: codex).map(\.label), ["Opus", "Sonnet"])
+        let data = ReportFixtures.data(models: claudeRows, codex: codex)
+        XCTAssertEqual(ReportScoping.modelRows(.only(.codex), data: data).map(\.label), ["gpt-5.5", "gpt-5.5-codex"])
+        XCTAssertEqual(ReportScoping.modelRows(.only(.claude), data: data).map(\.label), ["Opus", "Sonnet"])
     }
 
     func testModelRowsCarryTheirProvider() {
         let claudeRows = ModelRow.rows(from: ["claude-opus-4-5": 200, "claude-sonnet-4-5": 50])
-        let all = ReportScoping.modelRows(.all, claude: claudeRows, codex: codex)
+        let all = ReportScoping.modelRows(.all, data: ReportFixtures.data(models: claudeRows, codex: codex))
         XCTAssertEqual(all.map(\.providers), [[.codex], [.claude], [.codex], [.claude]])
     }
 
@@ -119,7 +121,7 @@ final class ReportScopingTests: XCTestCase {
     )
 
     func testAProjectBothProvidersWorkedInIsOneRowInAll() {
-        let rows = ReportScoping.projectRows(.all, claude: claudeProjects, codex: codexProjects)
+        let rows = ReportScoping.projectRows(.all, data: ReportFixtures.data(projects: claudeProjects, codex: codexProjects))
 
         XCTAssertEqual(rows.map(\.id), ["/work/codex", "/work/shared", "/work/claude", "-old-thing"])
         XCTAssertEqual(rows.map(\.name), ["codex", "shared", "claude", "thing"])
@@ -130,15 +132,15 @@ final class ReportScopingTests: XCTestCase {
     }
 
     func testProjectRowsOfOneProvider() {
-        let claudeRows = ReportScoping.projectRows(.only(.claude), claude: claudeProjects, codex: codexProjects)
+        let claudeRows = ReportScoping.projectRows(.only(.claude), data: ReportFixtures.data(projects: claudeProjects, codex: codexProjects))
         XCTAssertEqual(claudeRows.map(\.name), ["claude", "shared", "thing"])
         XCTAssertEqual(claudeRows.map(\.providers), [[.claude], [.claude], [.claude]])
 
-        let codexRows = ReportScoping.projectRows(.only(.codex), claude: claudeProjects, codex: codexProjects)
+        let codexRows = ReportScoping.projectRows(.only(.codex), data: ReportFixtures.data(projects: claudeProjects, codex: codexProjects))
         XCTAssertEqual(codexRows.map(\.name), ["codex", "shared"])
         XCTAssertEqual(codexRows.map(\.tokens), [400, 150])
         XCTAssertEqual(codexRows.map(\.path), ["/work/codex", "/work/shared"])
-        XCTAssertEqual(ReportScoping.projectRows(.only(.codex), claude: claudeProjects, codex: nil).count, 0)
+        XCTAssertEqual(ReportScoping.projectRows(.only(.codex), data: ReportFixtures.data(projects: claudeProjects, codex: nil)).count, 0)
     }
 
     func testCodexReportDataKnowsUse() {

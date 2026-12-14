@@ -1,10 +1,12 @@
 import SwiftUI
 
-/// The second level of the popover: one detail screen of the selected provider below the
-/// breadcrumb (docs/design/rules.md, "Navigation").
-struct DetailScreen: View {
+/// The screen of the selected provider below the popover's header: its overview, or one detail
+/// screen under the breadcrumb (docs/design/rules.md, "Navigation"). The one place the popover
+/// picks a screen by provider.
+struct ProviderScreen: View {
     let screen: PopoverScreen
     let provider: UsageProvider
+    let navigate: (PopoverScreen) -> Void
 
     @EnvironmentObject var state: AppState
     @EnvironmentObject var codex: CodexState
@@ -12,7 +14,7 @@ struct DetailScreen: View {
     var body: some View {
         switch screen {
         case .overview:
-            EmptyView()
+            overview
         case .history:
             switch provider {
             case .claude: HistoryScreen(history: state.history, rollups: state.rollups)
@@ -33,6 +35,20 @@ struct DetailScreen: View {
             }
         case .limits:
             limits
+        }
+    }
+
+    @ViewBuilder
+    private var overview: some View {
+        switch provider {
+        case .claude:
+            ClaudeOverview(open: navigate)
+        case .codex:
+            CodexOverview(
+                codex: codex, warning: state.warningThreshold, critical: state.criticalThreshold,
+                style: state.usageDisplayStyle, showStats: state.showStats, showGraph: state.showGraph,
+                showProjection: state.showProjection, open: navigate
+            )
         }
     }
 

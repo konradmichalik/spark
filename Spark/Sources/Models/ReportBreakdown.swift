@@ -34,18 +34,17 @@ enum ReportBreakdown {
     static let topCount = 3
 
     static func rows(
-        _ tab: ReportBreakdownTab, scope: ReportScope, report: PeriodReport, codex: CodexReportData?,
+        _ tab: ReportBreakdownTab, scope: ReportScope, report: PeriodReport, data: [ProviderReportData],
         locale: Locale = .current, timeZone: TimeZone = .current
     ) -> [ReportBreakdownRow] {
         let cost = scope.includes(.claude) ? report.costSummary : nil
         switch tab {
         case .models:
-            let claude = ModelRow.rows(from: report.modelTotals, costByModel: cost?.byModel)
-            return models(scope, claude: claude, codex: codex, locale: locale)
+            return models(scope, data: data, locale: locale)
         case .projects:
-            return projects(scope, claude: report.topProjects, cost: cost, codex: codex, locale: locale)
+            return projects(scope, data: data, cost: cost, locale: locale)
         case .sessions:
-            return sessions(scope, claude: report.topSessions, cost: cost, codex: codex, locale: locale, timeZone: timeZone)
+            return sessions(scope, data: data, cost: cost, locale: locale, timeZone: timeZone)
         }
     }
 
@@ -58,8 +57,8 @@ enum ReportBreakdown {
         return subject + (isCurrentPeriod ? " yet." : " in that period.")
     }
 
-    static func models(_ scope: ReportScope, claude: [ModelRow], codex: CodexReportData?, locale: Locale = .current) -> [ReportBreakdownRow] {
-        let rows = ReportScoping.modelRows(scope, claude: claude, codex: codex)
+    static func models(_ scope: ReportScope, data: [ProviderReportData], locale: Locale = .current) -> [ReportBreakdownRow] {
+        let rows = ReportScoping.modelRows(scope, data: data)
         let total = rows.reduce(0) { $0 + $1.tokens }
         let top = rows.first?.tokens ?? 0
         return rows.map { row in
@@ -72,9 +71,9 @@ enum ReportBreakdown {
     }
 
     static func projects(
-        _ scope: ReportScope, claude: [ProjectUsage], cost: CostSummary?, codex: CodexReportData?, locale: Locale = .current
+        _ scope: ReportScope, data: [ProviderReportData], cost: CostSummary?, locale: Locale = .current
     ) -> [ReportBreakdownRow] {
-        let rows = ReportScoping.projectRows(scope, claude: claude, codex: codex)
+        let rows = ReportScoping.projectRows(scope, data: data)
         let total = rows.reduce(0) { $0 + $1.tokens }
         let top = rows.first?.tokens ?? 0
         return rows.map { row in
@@ -88,12 +87,12 @@ enum ReportBreakdown {
     }
 
     static func sessions(
-        _ scope: ReportScope, claude: [SessionUsage], cost: CostSummary?, codex: CodexReportData?,
+        _ scope: ReportScope, data: [ProviderReportData], cost: CostSummary?,
         locale: Locale = .current, timeZone: TimeZone = .current
     ) -> [ReportBreakdownRow] {
-        let claudeSessions = scope.includes(.claude) ? claude.map { (session: $0, provider: UsageProvider.claude) } : []
-        let codexSessions = scope.includes(.codex) ? (codex?.topSessions ?? []).map { (session: $0, provider: UsageProvider.codex) } : []
-        let merged = (claudeSessions + codexSessions)
+        let sessions = data.filter { scope.includes($0.provider) }
+            .flatMap { entry in entry.topSessions.map { (session: $0, provider: entry.provider) } }
+        let merged = sessions
             .sorted { $0.session.tokens != $1.session.tokens ? $0.session.tokens > $1.session.tokens : $0.session.id < $1.session.id }
             .prefix(sessionLimit)
         let top = merged.first?.session.tokens ?? 0

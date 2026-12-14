@@ -1,12 +1,12 @@
 import CoreGraphics
 import Foundation
 
-/// A day column's dots split by provider, Claude's at the bottom.
+/// A day column's dots split in two colours: the first provider's at the bottom, the others' above.
 struct ReportColumnStack: Equatable {
-    let claude: Int
-    let codex: Int
+    let lead: Int
+    let rest: Int
 
-    var total: Int { claude + codex }
+    var total: Int { lead + rest }
 }
 
 /// Geometry of the report's day and limit columns (docs/design/rules.md, "Dot language").
@@ -29,13 +29,13 @@ enum ReportColumnLayout {
         return min(max(Int((Double(tokens) / Double(peak) * Double(maxRows)).rounded()), 1), maxRows)
     }
 
-    /// The column of a day in All. While both providers were used, each keeps at least one dot.
-    static func stack(claude: Int, codex: Int, peak: Int, maxRows: Int) -> ReportColumnStack {
-        let total = rows(tokens: claude + codex, peak: peak, maxRows: maxRows)
-        guard total > 0 else { return ReportColumnStack(claude: 0, codex: 0) }
-        let share = Int((Double(total) * Double(claude) / Double(claude + codex)).rounded())
-        let claudeRows = claude > 0 && codex > 0 && total >= 2 ? min(max(share, 1), total - 1) : share
-        return ReportColumnStack(claude: claudeRows, codex: total - claudeRows)
+    /// The column of a day in All. While the lead provider and the others were both used, each keeps at least one dot.
+    static func stack(lead: Int, rest: Int, peak: Int, maxRows: Int) -> ReportColumnStack {
+        let total = rows(tokens: lead + rest, peak: peak, maxRows: maxRows)
+        guard total > 0 else { return ReportColumnStack(lead: 0, rest: 0) }
+        let share = Int((Double(total) * Double(lead) / Double(lead + rest)).rounded())
+        let leadRows = lead > 0 && rest > 0 && total >= 2 ? min(max(share, 1), total - 1) : share
+        return ReportColumnStack(lead: leadRows, rest: total - leadRows)
     }
 
     /// A limit column: 100 % fills it, a recorded 0 % still shows one dot, a day without data none.

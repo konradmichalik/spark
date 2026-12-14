@@ -7,7 +7,7 @@ struct ReportTotalsCard: View {
     @EnvironmentObject private var state: AppState
     let report: PeriodReport
     let scope: ReportScope
-    let codex: CodexReportData?
+    let providers: [ProviderReportData]
     let showApiCost: Bool
     /// The scope's fresh tokens per day, rolled-up days included, for the average per active day.
     let dayTokens: [String: Int]
@@ -17,7 +17,7 @@ struct ReportTotalsCard: View {
     private static let cacheHitRateWarningThreshold = 0.9
     private static let sideWidth: CGFloat = 150
 
-    private var totals: ScopedTotals { ReportScoping.totals(scope, report: report, codex: codex) }
+    private var totals: ScopedTotals { ReportScoping.totals(scope, data: providers) }
 
     var body: some View {
         ReportCard {
@@ -38,7 +38,7 @@ struct ReportTotalsCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     if scope == .all {
                         Rectangle().fill(Theme.hairline).frame(height: 1)
-                        ReportProviderSplit(shares: ReportScoping.providerSplit(report: report, codex: codex))
+                        ReportProviderSplit(shares: ReportScoping.providerSplit(data: providers))
                     }
                 }
                 cacheWarning
@@ -103,7 +103,7 @@ struct ReportTotalsCard: View {
     }
 
     private var sessions: some View {
-        let count = ReportScoping.sessionCount(scope, report: report, codex: codex)
+        let count = ReportScoping.sessionCount(scope, data: providers)
         return ReportFigure(label: "SESSIONS", tooltip: "Sessions with activity in this period.", spoken: String(count)) {
             DotoValue(parts: UsageFormat.count(count), size: 28)
         }
@@ -155,7 +155,7 @@ struct ReportTotalsCard: View {
     }
 }
 
-/// All's tokens split into Claude (ink) and Codex (ink at 50 %) as one dot bar that fills from the
+/// All's tokens split into the first provider (ink) and the others (ink at 50 %) as one dot bar that fills from the
 /// left on appear, with name, tokens and share of each under it.
 struct ReportProviderSplit: View {
     let shares: [ReportProviderShare]
@@ -163,7 +163,7 @@ struct ReportProviderSplit: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ReportSplitBar(
-                claudePercent: shares.first { $0.provider == .claude }?.percent ?? 0,
+                leadPercent: shares.first { $0.provider == .lead }?.percent ?? 0,
                 hasUse: shares.contains { $0.tokens > 0 }
             )
             .frame(height: 6)
@@ -190,7 +190,7 @@ struct ReportProviderSplit: View {
 }
 
 private struct ReportSplitBar: View {
-    let claudePercent: Double
+    let leadPercent: Double
     let hasUse: Bool
 
     private static let pitch: CGFloat = 4
@@ -201,9 +201,9 @@ private struct ReportSplitBar: View {
         DotMotion(value: value, animates: true) { frame in
             Canvas { context, size in
                 let layout = DotBarLayout(count: DotBarLayout.count(width: size.width, pitch: Self.pitch), value: value)
-                let claudeDots = Int((Double(layout.dots.count) * claudePercent / 100).rounded())
+                let leadDots = Int((Double(layout.dots.count) * leadPercent / 100).rounded())
                 for (position, dot) in frame.dots(of: layout).enumerated() {
-                    let colour = dot != .filled ? Theme.dotTrack : (position < claudeDots ? UsageProvider.claude : .codex).dotColour
+                    let colour = dot != .filled ? Theme.dotTrack : (position < leadDots ? UsageProvider.leadColour : UsageProvider.restColour)
                     let centerX = Self.pitch * CGFloat(position) + Self.pitch / 2
                     let rect = CGRect(x: centerX - Self.dotSize / 2, y: size.height / 2 - Self.dotSize / 2, width: Self.dotSize, height: Self.dotSize)
                     context.fill(Path(ellipseIn: rect), with: .color(colour))
