@@ -172,4 +172,11 @@ final class AntigravitySessionStatsTests: XCTestCase {
         XCTAssertTrue(AntigravitySessionStats.hasTokenData(in: root))
         XCTAssertFalse(AntigravitySessionStats.hasTokenData(in: root.appendingPathComponent("nope")))
     }
+
+    func testABareLineDoesNotHideTheLineWithTokensForTheSameStep() throws {
+        let bare = #"{"step_index":1,"source":"MODEL","type":"PLANNER_RESPONSE","status":"RUNNING","created_at":"2026-12-14T10:00:01Z"}"#
+        try writeTranscript("conv-a", lines: [bare, planner(1, "2026-12-14T10:00:02Z", input: 100, cache: 0, output: 50)])
+
+        XCTAssertEqual(AntigravitySessionStats.parse(directory: root, since: nil).realTokens, 150)
+    }
 }

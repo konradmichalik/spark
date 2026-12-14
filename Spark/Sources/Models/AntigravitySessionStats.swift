@@ -73,9 +73,11 @@ struct AntigravitySessionStats: Equatable, Sendable {
     /// Whether any transcript carries a token count. Older `agy` versions write none, so the files
     /// alone do not make Antigravity usable. Stops at the first match.
     static func hasTokenData(in directory: URL) -> Bool {
-        transcriptFiles(in: directory).contains { file in
-            guard let content = try? String(contentsOf: file, encoding: .utf8) else { return false }
-            return content.contains("\"output_tokens\"")
+        let marker = Data("\"output_tokens\"".utf8)
+        return transcriptFiles(in: directory).contains { file in
+            // Mapped, so a large transcript is searched without being copied into a string.
+            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
+            return data.range(of: marker) != nil
         }
     }
 
@@ -141,15 +143,15 @@ private struct TranscriptAccumulator {
 
     mutating func consume(_ line: String) {
         guard line.contains("\"step_index\""),
-              let step = try? decoder.decode(TranscriptStep.self, from: Data(line.utf8)),
-              seenSteps.insert(step.stepIndex).inserted
-        else { return }
+              let step = try? decoder.decode(TranscriptStep.self, from: Data(line.utf8)) else { return }
+        let isUserInput = step.type == "USER_INPUT"
         let date = step.createdAt.flatMap(CodexSessionStats.parseDate)
-        guard isInPeriod(date) else { return }
+        // Only a step that counts claims its index, so a bare line for the same step cannot hide the one with tokens.
+        guard isUserInput || step.hasTokens, isInPeriod(date), seenSteps.insert(step.stepIndex).inserted else { return }
 
-        if step.type == "USER_INPUT" {
+        if isUserInput {
             userDates.append(date)
-        } else if step.hasTokens {
+        } else {
             countTokens(of: step, at: date)
         }
     }
