@@ -5,15 +5,17 @@ struct ReportDay: Identifiable, Equatable, Sendable {
     let date: Date
     /// The day key as `TranscriptCache.dayKey` writes it.
     let key: String
-    let claude: Int
-    let codex: Int
+    /// Fresh tokens per provider; a provider the scope leaves out has 0.
+    let tokens: [UsageProvider: Int]
     let isToday: Bool
     let isFuture: Bool
     /// The day against the range's daily average (docs/design/rules.md, "Averages"). `nil` for an
     /// idle day, a day not yet over and a day close to the average.
     let note: String?
 
-    var total: Int { claude + codex }
+    var total: Int { tokens.values.reduce(0, +) }
+    /// The first provider's tokens, the bottom of a stacked column.
+    var leadTokens: Int { UsageProvider.allCases.first.flatMap { tokens[$0] } ?? 0 }
     var id: String { key }
 }
 
@@ -38,22 +40,22 @@ struct ReportDaySeries: Equatable, Sendable {
         now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current
     ) -> ReportDaySeries {
         let today = calendar.startOfDay(for: now)
-        func dayTokens(of provider: UsageProvider, on key: String) -> Int {
-            scope.includes(provider) ? data.first { $0.provider == provider }?.dayTokens[key] ?? 0 : 0
+        func providerTokens(on key: String) -> [UsageProvider: Int] {
+            Dictionary(uniqueKeysWithValues: UsageProvider.allCases.map { provider in
+                (provider, scope.includes(provider) ? data.first { $0.provider == provider }?.dayTokens[key] ?? 0 : 0)
+            })
         }
         let tokens = calendar.dayStarts(from: calendar.startOfDay(for: start), through: calendar.startOfDay(for: end))
             .map { date in
                 let key = TranscriptCache.dayKey(for: date, calendar: calendar)
-                return DayTokens(
-                    date: date, key: key, claude: dayTokens(of: .claude, on: key), codex: dayTokens(of: .codex, on: key)
-                )
+                return DayTokens(date: date, key: key, tokens: providerTokens(on: key))
             }
         // Today is not over, so it neither shapes the average nor is compared with it.
         let average = AverageComparison.dailyAverage(activeDayTokens: tokens.filter { $0.date < today && $0.total > 0 }.map(\.total))
         let days = tokens.map { day in
             let isFinishedUse = day.date < today && day.total > 0
             return ReportDay(
-                date: day.date, key: day.key, claude: day.claude, codex: day.codex,
+                date: day.date, key: day.key, tokens: day.tokens,
                 isToday: day.date == today, isFuture: day.date > today,
                 note: isFinishedUse ? average.flatMap { AverageComparison.dayNote(tokens: day.total, average: $0, locale: locale) } : nil
             )
@@ -79,9 +81,8 @@ struct ReportDaySeries: Equatable, Sendable {
     private struct DayTokens {
         let date: Date
         let key: String
-        let claude: Int
-        let codex: Int
+        let tokens: [UsageProvider: Int]
 
-        var total: Int { claude + codex }
+        var total: Int { tokens.values.reduce(0, +) }
     }
 }

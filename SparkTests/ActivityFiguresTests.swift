@@ -13,7 +13,7 @@ final class ActivityFiguresTests: XCTestCase {
         let days = calendar.dayStarts(from: calendar.startOfDay(for: date(start)), through: calendar.startOfDay(for: date(end))).map { day in
             let key = TranscriptCache.dayKey(for: day, calendar: calendar)
             return ReportDay(
-                date: day, key: key, claude: tokens[key] ?? 0, codex: 0, isToday: day == todayStart, isFuture: day > todayStart, note: nil
+                date: day, key: key, tokens: [.claude: tokens[key] ?? 0, .codex: 0], isToday: day == todayStart, isFuture: day > todayStart, note: nil
             )
         }
         return ActivityFigures(days: days)

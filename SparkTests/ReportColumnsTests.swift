@@ -18,15 +18,15 @@ final class ReportColumnLayoutTests: XCTestCase {
     }
 
     func testStackSplitsTheColumnByProvider() {
-        XCTAssertEqual(ReportColumnLayout.stack(claude: 300, codex: 100, peak: 400, maxRows: 10), ReportColumnStack(claude: 8, codex: 2))
-        XCTAssertEqual(ReportColumnLayout.stack(claude: 0, codex: 200, peak: 400, maxRows: 10), ReportColumnStack(claude: 0, codex: 5))
-        XCTAssertEqual(ReportColumnLayout.stack(claude: 0, codex: 0, peak: 400, maxRows: 10), ReportColumnStack(claude: 0, codex: 0))
+        XCTAssertEqual(ReportColumnLayout.stack(lead: 300, rest: 100, peak: 400, maxRows: 10), ReportColumnStack(lead: 8, rest: 2))
+        XCTAssertEqual(ReportColumnLayout.stack(lead: 0, rest: 200, peak: 400, maxRows: 10), ReportColumnStack(lead: 0, rest: 5))
+        XCTAssertEqual(ReportColumnLayout.stack(lead: 0, rest: 0, peak: 400, maxRows: 10), ReportColumnStack(lead: 0, rest: 0))
     }
 
     func testStackKeepsADotForTheSmallerProvider() {
-        let stack = ReportColumnLayout.stack(claude: 990, codex: 10, peak: 1000, maxRows: 10)
+        let stack = ReportColumnLayout.stack(lead: 990, rest: 10, peak: 1000, maxRows: 10)
 
-        XCTAssertEqual(stack, ReportColumnStack(claude: 9, codex: 1))
+        XCTAssertEqual(stack, ReportColumnStack(lead: 9, rest: 1))
         XCTAssertEqual(stack.total, 10)
     }
 
@@ -119,7 +119,7 @@ final class ReportDayTextTests: XCTestCase {
 
     private func day(claude: Int, codex: Int, note: String? = nil) -> ReportDay {
         ReportDay(
-            date: TestCalendar.date("2026-10-14"), key: "2026-10-14", claude: claude, codex: codex,
+            date: TestCalendar.date("2026-10-14"), key: "2026-10-14", tokens: [.claude: claude, .codex: codex],
             isToday: false, isFuture: false, note: note
         )
     }

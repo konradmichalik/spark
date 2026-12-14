@@ -26,8 +26,8 @@ final class ReportDaySeriesTests: XCTestCase {
         XCTAssertEqual(days.count, 14)
         XCTAssertEqual(days.first?.key, "2026-08-10")
         XCTAssertEqual(days.last?.key, "2026-08-23")
-        XCTAssertEqual(days[1].claude, 50)
-        XCTAssertEqual(days[1].codex, 100)
+        XCTAssertEqual(days[1].tokens[.claude], 50)
+        XCTAssertEqual(days[1].tokens[.codex], 100)
         XCTAssertEqual(days[1].total, 150)
         XCTAssertEqual(days[6].total, 0)
         XCTAssertTrue(days[10].isToday)
@@ -37,12 +37,12 @@ final class ReportDaySeriesTests: XCTestCase {
 
     func testScopeLeavesTheOtherProviderOut() {
         let claudeDays = series(.only(.claude)).days
-        XCTAssertEqual(claudeDays[1].claude, 50)
-        XCTAssertEqual(claudeDays[1].codex, 0)
+        XCTAssertEqual(claudeDays[1].tokens[.claude], 50)
+        XCTAssertEqual(claudeDays[1].tokens[.codex], 0)
         XCTAssertEqual(claudeDays[1].total, 50)
 
         let codexDays = series(.only(.codex)).days
-        XCTAssertEqual(codexDays[1].claude, 0)
+        XCTAssertEqual(codexDays[1].tokens[.claude], 0)
         XCTAssertEqual(codexDays[1].total, 100)
     }
 

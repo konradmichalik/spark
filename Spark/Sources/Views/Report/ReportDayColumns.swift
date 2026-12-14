@@ -46,14 +46,14 @@ struct ReportDayColumns: View {
     private static func stacks(_ days: [ReportDay], height: CGFloat) -> [ReportColumnStack] {
         let peak = days.map(\.total).max() ?? 0
         let maxRows = ReportColumnLayout.maxRows(height: height)
-        return days.map { ReportColumnLayout.stack(claude: $0.claude, codex: $0.codex, peak: peak, maxRows: maxRows) }
+        return days.map { ReportColumnLayout.stack(lead: $0.leadTokens, rest: $0.total - $0.leadTokens, peak: peak, maxRows: maxRows) }
     }
 
     private func draw(
         _ days: [ReportDay], stacks: [ReportColumnStack], frame: ReportColumnFrame, in context: inout GraphicsContext, size: CGSize
     ) {
         let bottom = size.height - ReportColumnLayout.dotSize / 2
-        let codexColour = scope == .all ? UsageProvider.codex.dotColour : Theme.ink
+        let restColour = scope == .all ? UsageProvider.allCases.last?.dotColour ?? Theme.ink : Theme.ink
         for (index, day) in days.enumerated() where !day.isFuture {
             let x = ReportColumnLayout.centerX(index: index, count: days.count, width: size.width)
             let stack = stacks[index]
@@ -62,7 +62,7 @@ struct ReportDayColumns: View {
                 continue
             }
             for row in 0..<frame.shown(index) {
-                context.fill(dot(x: x, row: row, bottom: bottom), with: .color(row < stack.claude ? Theme.ink : codexColour))
+                context.fill(dot(x: x, row: row, bottom: bottom), with: .color(row < stack.lead ? Theme.ink : restColour))
             }
         }
     }
@@ -88,10 +88,10 @@ struct ReportDayColumns: View {
 }
 
 extension UsageProvider {
-    /// A provider's dots where both share a graph: Claude ink, Codex ink at 50 %, which keeps 3:1
-    /// on `card` (docs/design/rules.md, "Dot language").
+    /// A provider's dots where they share a graph: the first provider ink, the others ink at 50 %,
+    /// which keeps 3:1 on `card` (docs/design/rules.md, "Dot language").
     var dotColour: Color {
-        self == .claude ? Theme.ink : Theme.ink.opacity(0.5)
+        self == UsageProvider.allCases.first ? Theme.ink : Theme.ink.opacity(0.5)
     }
 }
 
