@@ -6,13 +6,12 @@ import Foundation
 enum DayDetailBuilder {
     static func closedDays(
         files: [String: FileParseCache],
-        projectsDirs: [URL],
         today: String,
         sessionLimit: Int = ReportBreakdown.sessionLimit
     ) -> [String: ClosedDay] {
         var days: [String: DayAccumulator] = [:]
         for (path, file) in files {
-            let location = location(of: path, in: projectsDirs)
+            let location = location(of: path)
             for (day, bucket) in file.dailyBuckets where day < today {
                 days[day, default: DayAccumulator()].add(bucket, file: file, project: location.project, session: location.session)
             }
@@ -20,10 +19,15 @@ enum DayDetailBuilder {
         return days.mapValues { $0.closedDay(sessionLimit: sessionLimit) }
     }
 
-    /// Resolves project and session like `ActiveSessionResolver`, from the path under `projects/`.
-    private static func location(of path: String, in projectsDirs: [URL]) -> (project: String?, session: String?) {
-        guard let projectsDir = projectsDirs.first(where: { path.hasPrefix($0.path + "/") }) else { return (nil, nil) }
+    /// Resolves project and session from the path under its last `projects` component, not from
+    /// the configured roots: a recorded breakdown is never replaced, so a cache entry of a root
+    /// that is no longer configured must still count to its project. Project keys start with `-`,
+    /// so no key is itself named `projects`.
+    private static func location(of path: String) -> (project: String?, session: String?) {
         let url = URL(fileURLWithPath: path)
+        let components = url.pathComponents
+        guard let index = components.lastIndex(of: "projects") else { return (nil, nil) }
+        let projectsDir = URL(fileURLWithPath: NSString.path(withComponents: Array(components[...index])))
         return (
             TranscriptCache.projectKey(forTranscriptAt: url, projectsDir: projectsDir),
             TranscriptCache.sessionId(forTranscriptAt: url, projectsDir: projectsDir)

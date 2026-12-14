@@ -769,8 +769,7 @@ final class AppState: ObservableObject {
     /// backfills the breakdown of recorded days that still lack one. Runs before pruning, so
     /// transcripts deleted since the last launch still count toward the backfill's totals check.
     private func updateRollups() async {
-        let roots = ClaudeConfigDirectory.resolveCurrent().roots
-        let closedDays = await LiveTranscriptCache.shared.closedDays(claudeDirs: roots)
+        let closedDays = await LiveTranscriptCache.shared.closedDays()
         let updated = DailyRollup.merging(closedDays, into: rollups)
 
         if updated != rollups {

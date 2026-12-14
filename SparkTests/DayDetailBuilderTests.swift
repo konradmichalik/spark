@@ -23,7 +23,7 @@ final class DayDetailBuilderTests: XCTestCase {
     }
 
     private func closedDays(_ files: [String: FileParseCache], limit: Int = 10) -> [String: ClosedDay] {
-        DayDetailBuilder.closedDays(files: files, projectsDirs: [projectsDir], today: today, sessionLimit: limit)
+        DayDetailBuilder.closedDays(files: files, today: today, sessionLimit: limit)
     }
 
     func testSplitsADayByProjectAndModel() {
@@ -81,6 +81,16 @@ final class DayDetailBuilderTests: XCTestCase {
         let files = [path("-p", "s1.jsonl"): file([today: bucket("s1", input: 10), day: bucket("s1", input: 5)])]
 
         XCTAssertEqual(Set(closedDays(files).keys), [day])
+    }
+
+    /// A recorded breakdown is never replaced, so it must not depend on which roots are configured.
+    func testFileOfARootNoLongerConfiguredKeepsItsProjectAndSession() {
+        let files = ["/old/.claude/projects/-Users-me-old/s9.jsonl": file([day: bucket("s9", input: 10)])]
+
+        let detail = closedDays(files)[day]?.detail
+
+        XCTAssertEqual(detail?.projects, ["-Users-me-old": ProjectTokenTotals(input: 10)])
+        XCTAssertEqual(detail?.topSessions.map(\.id), ["s9"])
     }
 
     func testFileOutsideTheProjectsDirectoryCountsOnlyToTheDayAndItsModels() {

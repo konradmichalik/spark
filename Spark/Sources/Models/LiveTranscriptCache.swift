@@ -139,9 +139,8 @@ actor LiveTranscriptCache {
     /// split by model, project and session — the source data for permanent rollups. Reads whatever
     /// the cache currently holds (loading from disk if this is the first call this launch) without
     /// triggering a fresh scan; call `aggregate` first if the cache might be stale.
-    func closedDays(claudeDirs: [URL]) -> [String: ClosedDay] {
+    func closedDays() -> [String: ClosedDay] {
         let current = store ?? TranscriptCachePersistence.load(from: fileURL)
-        let projectsDirs = claudeDirs.map { TranscriptCache.resolvedPath($0.appendingPathComponent("projects")) }
-        return DayDetailBuilder.closedDays(files: current.files, projectsDirs: projectsDirs, today: TranscriptCache.dayKey(for: Date()))
+        return DayDetailBuilder.closedDays(files: current.files, today: TranscriptCache.dayKey(for: Date()))
     }
 }
