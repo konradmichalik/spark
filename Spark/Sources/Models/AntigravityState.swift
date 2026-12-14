@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The Antigravity provider: local transcripts only. It has no sign-in, no quota and no polling,
-/// so it stays inert until `agy` has written a transcript with token counts. Spark never reads
+/// so it stays inert until `agy` has written a transcript with token counts. The popover looks again for
+/// them each time it opens, and re-reads the transcripts when a screen needs the numbers. Spark never reads
 /// the CLI's credentials and never contacts Google for it.
 @MainActor
 final class AntigravityState: ObservableObject {
@@ -58,8 +59,8 @@ final class AntigravityState: ObservableObject {
     }
 
     /// Per-day tokens from the start of the previous period, plus per model and session for the
-    /// shown period. A newer request cancels the previous scan.
-    func reportData(previousStart: Date, start: Date, until: Date?) async -> AntigravityReportData {
+    /// shown period. A newer request cancels the previous scan and the cancelled call returns `nil`.
+    func reportData(previousStart: Date, start: Date, until: Date?) async -> AntigravityReportData? {
         let directory = directory
         reportDataTask?.cancel()
         let task = Task.detached {
@@ -68,7 +69,23 @@ final class AntigravityState: ObservableObject {
             return AntigravityReportData(dayTokens: days, shown: stats)
         }
         reportDataTask = task
-        return await task.value
+        let data = await task.value
+        // A cancelled scan stops early and returns part of the days, which must not be shown as the period's.
+        return task.isCancelled ? nil : data
+    }
+
+    /// The first day with a token step, so the report can go back for an Antigravity-only user.
+    func earliestActivityDay() async -> String? {
+        let directory = directory
+        return await Task.detached {
+            AntigravitySessionStats.parse(directory: directory, since: nil).dayTokens.filter { $0.value > 0 }.keys.min()
+        }.value
+    }
+
+    /// `agy` can write its first transcript while Spark runs, so a popover that finds Antigravity missing looks again.
+    func recheckAvailabilityIfMissing() {
+        guard isEnabled, !isAvailable else { return }
+        Task { await refreshAvailability() }
     }
 
     func refreshAvailability() async {

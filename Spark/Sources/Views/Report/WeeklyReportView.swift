@@ -51,8 +51,10 @@ struct WeeklyReportView: View {
             selectedScope = .all
             state.loadWeeklyReport(period: .week, offset: 0)
         }
-        .task(id: codex.isEnabled) {
-            state.codexEarliestDay = codex.isEnabled ? await codex.earliestActivityDay() : nil
+        .task(id: "\(codex.isEnabled)-\(antigravity.isActive)") {
+            let codexDay = codex.isEnabled ? await codex.earliestActivityDay() : nil
+            let antigravityDay = antigravity.isActive ? await antigravity.earliestActivityDay() : nil
+            state.extraEarliestDay = [codexDay, antigravityDay].compactMap { $0 }.min()
         }
         .task(id: codexLoadKey) { await loadCodexData() }
         .task(id: antigravityLoadKey) { await loadAntigravityData() }
@@ -120,7 +122,7 @@ struct WeeklyReportView: View {
         }
         let range = CodexReportRange(report: report)
         let data = await antigravity.reportData(previousStart: range.previousStart, start: range.start, until: range.until)
-        guard !Task.isCancelled else { return }
+        guard !Task.isCancelled, let data else { return }
         cachedAntigravityData = data
         antigravityLoadedKey = key
     }

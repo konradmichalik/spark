@@ -56,10 +56,12 @@ struct MenuBarView: View {
         .onAppear {
             state.startActiveSessionTicker()
             applyRequestedView()
+            antigravity.recheckAvailabilityIfMissing()
         }
         // The popover window can stay alive between opens, then `onAppear` does not run again.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             applyRequestedView()
+            antigravity.recheckAvailabilityIfMissing()
         }
         .onReceive(NotificationCenter.default.publisher(for: SparkURL.viewRequested)) { note in
             if let id = note.object as? String { show(view: id) }

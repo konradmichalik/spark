@@ -64,4 +64,33 @@ final class AntigravityStateTests: XCTestCase {
         XCTAssertEqual(ConnectionSummary.antigravity(isEnabled: true, isAvailable: false).state, .notFound)
         XCTAssertEqual(ConnectionSummary.antigravity(isEnabled: true, isAvailable: true).state, .connected)
     }
+
+    func testRecheckFindsATranscriptWrittenAfterLaunch() async throws {
+        let state = AntigravityState(directory: root)
+        state.isEnabled = true
+        await state.refreshAvailability()
+        XCTAssertFalse(state.isAvailable)
+
+        try writeTranscript(
+            #"{"step_index":1,"type":"PLANNER_RESPONSE","created_at":"2026-12-14T10:00:01Z","input_tokens":5,"output_tokens":2}"#
+        )
+        state.recheckAvailabilityIfMissing()
+        for _ in 0..<50 where !state.isAvailable { try await Task.sleep(for: .milliseconds(20)) }
+
+        XCTAssertTrue(state.isAvailable)
+    }
+
+    func testEarliestActivityDayIsTheFirstDayWithTokens() async throws {
+        try writeTranscript(
+            [
+                #"{"step_index":1,"type":"PLANNER_RESPONSE","created_at":"2026-12-10T10:00:01Z","input_tokens":5,"output_tokens":2}"#,
+                #"{"step_index":2,"type":"PLANNER_RESPONSE","created_at":"2026-12-14T10:00:01Z","input_tokens":5,"output_tokens":2}"#
+            ].joined(separator: "\n")
+        )
+        let state = AntigravityState(directory: root)
+
+        let day = await state.earliestActivityDay()
+
+        XCTAssertEqual(day, TranscriptCache.dayKey(for: ISO8601DateFormatter().date(from: "2026-12-10T10:00:01Z") ?? Date()))
+    }
 }
