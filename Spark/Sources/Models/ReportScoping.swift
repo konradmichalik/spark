@@ -164,7 +164,7 @@ enum ReportScoping {
     }
 
     /// The CLIs write the directory as the shell had it; only a trailing slash differs in practice.
-    private static func normalizedPath(_ path: String) -> String {
+    static func normalizedPath(_ path: String) -> String {
         path.count > 1 && path.hasSuffix("/") ? normalizedPath(String(path.dropLast())) : path
     }
 }
