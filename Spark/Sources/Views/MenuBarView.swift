@@ -126,10 +126,12 @@ struct MenuBarView: View {
         }
     }
 
+    private var sources: [any UsageSource] { [state, codex] }
+
     private var tabs: [ProviderTab] {
         UsageProvider.allCases.map { provider in
             let value = showProviderTabValues
-                ? MenuBarReading.providerValue(for: provider, claude: state.usageData, codex: codex.usage, mode: "session")
+                ? MenuBarReading.providerValue(for: provider, snapshots: sources.compactMap(\.snapshot), mode: "session")
                 : nil
             return ProviderTab(
                 provider: provider,

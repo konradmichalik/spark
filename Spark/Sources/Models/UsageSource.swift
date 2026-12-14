@@ -1,0 +1,68 @@
+import Foundation
+
+/// The figures the menu bar and the provider tabs read from one provider, whatever its windows
+/// are called. A window the plan does not have is `nil` and falls back to the highest one, so a
+/// Pro plan (no 5h window) or a Free plan (one 30-day window) never reads as an idle 0%.
+struct ProviderSnapshot: Equatable, Sendable {
+    let provider: UsageProvider
+    let session: Double?
+    let weekly: Double?
+    let maxUtilization: Double
+
+    /// The value for a `menuBarValue` mode: "session", "weekly", or the highest window.
+    func value(mode: String) -> Double {
+        switch mode {
+        case "session": session ?? maxUtilization
+        case "weekly": weekly ?? maxUtilization
+        default: maxUtilization
+        }
+    }
+}
+
+/// One usage provider as the menu bar and the popover frame see it. `AppState` (Claude) and
+/// `CodexState` (Codex) conform, so those views read values instead of naming a provider.
+@MainActor
+protocol UsageSource: AnyObject {
+    var provider: UsageProvider { get }
+    /// False while the provider is switched off or unavailable, so it takes no tab and no menu bar value.
+    var isShown: Bool { get }
+    /// The latest figures, `nil` before the first poll.
+    var snapshot: ProviderSnapshot? { get }
+    var connection: MenuBarConnection { get }
+}
+
+extension ProviderSnapshot {
+    init(claude data: UsageData) {
+        self.init(provider: .claude, session: data.session?.utilization, weekly: data.weekly?.utilization, maxUtilization: data.maxUtilization)
+    }
+
+    init(codex usage: CodexUsage) {
+        self.init(
+            provider: .codex, session: usage.usageData.session?.utilization, weekly: usage.usageData.weekly?.utilization,
+            maxUtilization: usage.maxUtilization
+        )
+    }
+}
+
+extension AppState: UsageSource {
+    var provider: UsageProvider { .claude }
+    var isShown: Bool { true }
+    var snapshot: ProviderSnapshot? { ProviderSnapshot(claude: usageData) }
+
+    var connection: MenuBarConnection {
+        .claude(
+            isAuthenticated: isAuthenticated, needsReconnect: needsReconnect,
+            hasError: lastError != nil && !isRateLimited, lastUpdated: usageData.lastUpdated
+        )
+    }
+}
+
+extension CodexState: UsageSource {
+    var provider: UsageProvider { .codex }
+    var isShown: Bool { isActive }
+    var snapshot: ProviderSnapshot? { usage.map(ProviderSnapshot.init(codex:)) }
+
+    var connection: MenuBarConnection {
+        .codex(needsSignIn: needsSignIn, hasError: lastError != nil && !isRateLimited, lastUpdated: usage?.usageData.lastUpdated)
+    }
+}

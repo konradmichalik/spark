@@ -28,9 +28,19 @@ final class MenuBarReadingTests: XCTestCase {
 
     private let enUS = Locale(identifier: "en_US")
 
+    private func snapshots(_ claude: UsageData, codex: CodexUsage?) -> [ProviderSnapshot] {
+        [ProviderSnapshot(claude: claude)] + (codex.map { [ProviderSnapshot(codex: $0)] } ?? [])
+    }
+
+    private func resolve(
+        _ claude: UsageData, codex: CodexUsage?, value: String, provider: UsageProvider, locale: Locale
+    ) -> MenuBarReading {
+        MenuBarReading.resolve(snapshots: snapshots(claude, codex: codex), value: value, provider: provider, locale: locale)
+    }
+
     func testWithoutCodexAlwaysShowsClaude() {
         for provider in UsageProvider.allCases {
-            let reading = MenuBarReading.resolve(claude: claude, codex: nil, value: "max", provider: provider, locale: enUS)
+            let reading = resolve(claude, codex: nil, value: "max", provider: provider, locale: enUS)
             XCTAssertEqual(reading.value, 42)
             XCTAssertEqual(reading.text, "42%")
             XCTAssertEqual(reading.provider, .claude)
@@ -40,15 +50,15 @@ final class MenuBarReadingTests: XCTestCase {
     func testFollowsTheSelectedProvider() throws {
         let codex = try codex(session: 5, weekly: 60)
 
-        XCTAssertEqual(MenuBarReading.resolve(claude: claude, codex: codex, value: "max", provider: .claude, locale: enUS).value, 42)
-        XCTAssertEqual(MenuBarReading.resolve(claude: claude, codex: codex, value: "max", provider: .codex, locale: enUS).value, 60)
-        XCTAssertEqual(MenuBarReading.resolve(claude: claude, codex: codex, value: "session", provider: .codex, locale: enUS).value, 5)
-        XCTAssertEqual(MenuBarReading.resolve(claude: claude, codex: codex, value: "weekly", provider: .claude, locale: enUS).value, 20)
-        XCTAssertEqual(MenuBarReading.resolve(claude: claude, codex: codex, value: "max", provider: .codex, locale: enUS).provider, .codex)
+        XCTAssertEqual(resolve(claude, codex: codex, value: "max", provider: .claude, locale: enUS).value, 42)
+        XCTAssertEqual(resolve(claude, codex: codex, value: "max", provider: .codex, locale: enUS).value, 60)
+        XCTAssertEqual(resolve(claude, codex: codex, value: "session", provider: .codex, locale: enUS).value, 5)
+        XCTAssertEqual(resolve(claude, codex: codex, value: "weekly", provider: .claude, locale: enUS).value, 20)
+        XCTAssertEqual(resolve(claude, codex: codex, value: "max", provider: .codex, locale: enUS).provider, .codex)
     }
 
     func testTextFollowsTheLocale() {
-        let german = MenuBarReading.resolve(claude: claude, codex: nil, value: "max", provider: .claude, locale: Locale(identifier: "de_DE"))
+        let german = resolve(claude, codex: nil, value: "max", provider: .claude, locale: Locale(identifier: "de_DE"))
             .text
             .replacingOccurrences(of: "\u{00A0}", with: " ")
             .replacingOccurrences(of: "\u{202F}", with: " ")
@@ -60,20 +70,20 @@ final class MenuBarReadingTests: XCTestCase {
     func testMissingCodexWindowFallsBackToHighest() throws {
         let codex = try codex(session: nil, weekly: 30, extra: 80)
 
-        XCTAssertEqual(MenuBarReading.resolve(claude: claude, codex: codex, value: "session", provider: .codex, locale: enUS).value, 80)
-        XCTAssertEqual(MenuBarReading.resolve(claude: claude, codex: codex, value: "max", provider: .codex, locale: enUS).value, 80)
+        XCTAssertEqual(resolve(claude, codex: codex, value: "session", provider: .codex, locale: enUS).value, 80)
+        XCTAssertEqual(resolve(claude, codex: codex, value: "max", provider: .codex, locale: enUS).value, 80)
     }
 
     func testClaudeWithoutASessionLimitShowsTheWeekInSessionMode() {
         let ultra = UsageData(session: nil, weekly: UsageBucket(utilization: 37, resetsAt: nil))
-        let reading = MenuBarReading.resolve(claude: ultra, codex: nil, value: "session", provider: .claude, locale: enUS)
+        let reading = resolve(ultra, codex: nil, value: "session", provider: .claude, locale: enUS)
         XCTAssertEqual(reading.value, 37)
         XCTAssertEqual(reading.text, "37%")
     }
 
     func testClaudeWithoutAWeekShowsTheHighestWindowInWeeklyMode() {
         let sessionOnly = UsageData(session: UsageBucket(utilization: 60, resetsAt: nil), weekly: nil)
-        let reading = MenuBarReading.resolve(claude: sessionOnly, codex: nil, value: "weekly", provider: .claude, locale: enUS)
+        let reading = resolve(sessionOnly, codex: nil, value: "weekly", provider: .claude, locale: enUS)
         XCTAssertEqual(reading.value, 60)
     }
 
@@ -83,10 +93,10 @@ final class MenuBarReadingTests: XCTestCase {
         let withSession = try codex(session: 12, weekly: 70)
         let withoutSession = try codex(session: nil, weekly: 30, extra: 80)
 
-        XCTAssertEqual(MenuBarReading.providerValue(for: .claude, claude: claude, codex: withSession, mode: "session"), 42)
-        XCTAssertEqual(MenuBarReading.providerValue(for: .codex, claude: claude, codex: withSession, mode: "session"), 12)
-        XCTAssertEqual(MenuBarReading.providerValue(for: .codex, claude: claude, codex: withoutSession, mode: "session"), 80)
-        XCTAssertNil(MenuBarReading.providerValue(for: .codex, claude: claude, codex: nil, mode: "session"))
+        XCTAssertEqual(MenuBarReading.providerValue(for: .claude, snapshots: snapshots(claude, codex: withSession), mode: "session"), 42)
+        XCTAssertEqual(MenuBarReading.providerValue(for: .codex, snapshots: snapshots(claude, codex: withSession), mode: "session"), 12)
+        XCTAssertEqual(MenuBarReading.providerValue(for: .codex, snapshots: snapshots(claude, codex: withoutSession), mode: "session"), 80)
+        XCTAssertNil(MenuBarReading.providerValue(for: .codex, snapshots: snapshots(claude, codex: nil), mode: "session"))
     }
 
     func testStalenessRule() {

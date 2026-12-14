@@ -176,10 +176,11 @@ struct MenuBarLabel: View {
     @State private var fade: (from: Double, progress: Double)?
     @State private var fadeTask: Task<Void, Never>?
 
+    private var sources: [any UsageSource] { [state, codex] }
+
     private var reading: MenuBarReading {
         MenuBarReading.resolve(
-            claude: state.usageData,
-            codex: codex.isActive ? codex.usage : nil,
+            snapshots: sources.filter(\.isShown).compactMap(\.snapshot),
             value: state.menuBarValue,
             provider: UsageProvider(rawValue: selectedProviderRaw) ?? .claude
         )
