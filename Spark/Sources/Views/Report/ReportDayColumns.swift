@@ -53,7 +53,7 @@ struct ReportDayColumns: View {
         _ days: [ReportDay], stacks: [ReportColumnStack], frame: ReportColumnFrame, in context: inout GraphicsContext, size: CGSize
     ) {
         let bottom = size.height - ReportColumnLayout.dotSize / 2
-        let codexColour = scope == .all ? ReportProvider.codex.dotColour : Theme.ink
+        let codexColour = scope == .all ? UsageProvider.codex.dotColour : Theme.ink
         for (index, day) in days.enumerated() where !day.isFuture {
             let x = ReportColumnLayout.centerX(index: index, count: days.count, width: size.width)
             let stack = stacks[index]
@@ -87,7 +87,7 @@ struct ReportDayColumns: View {
     }
 }
 
-extension ReportProvider {
+extension UsageProvider {
     /// A provider's dots where both share a graph: Claude ink, Codex ink at 50 %, which keeps 3:1
     /// on `card` (docs/design/rules.md, "Dot language").
     var dotColour: Color {
@@ -99,7 +99,7 @@ extension ReportProvider {
 struct ReportProviderLegend: View {
     var body: some View {
         HStack(spacing: 12) {
-            ForEach(ReportProvider.allCases, id: \.self) { ReportLegendItem(colour: $0.dotColour, text: $0.name) }
+            ForEach(UsageProvider.allCases, id: \.self) { ReportLegendItem(colour: $0.dotColour, text: $0.name) }
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.inkSecondary)

@@ -14,7 +14,7 @@ struct ReportBreakdownRowView: View {
             HStack(spacing: 6) {
                 if !isCompact {
                     ForEach(row.providers, id: \.self) { provider in
-                        PopoverHeader.logo(for: provider.usageProvider, size: 11)
+                        PopoverHeader.logo(for: provider, size: 11)
                     }
                 }
                 Text(row.name)

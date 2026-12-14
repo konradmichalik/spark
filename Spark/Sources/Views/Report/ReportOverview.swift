@@ -94,7 +94,7 @@ private struct ReportOverviewLimitRow: View {
     var body: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
-                PopoverHeader.logo(for: limits.provider.usageProvider)
+                PopoverHeader.logo(for: limits.provider)
                 Text(limits.provider.name)
                     .font(.system(size: 12.5))
                     .foregroundStyle(Theme.ink)

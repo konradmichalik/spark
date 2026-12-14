@@ -139,7 +139,7 @@ final class ReportCardTextTests: XCTestCase {
     private let calendar = TestCalendar.berlin()
     private let locale = Locale(identifier: "en_US")
 
-    private func limits(_ provider: ReportProvider, _ snapshots: [UsageSnapshot]) -> ReportLimits {
+    private func limits(_ provider: UsageProvider, _ snapshots: [UsageSnapshot]) -> ReportLimits {
         ReportLimits.make(
             provider: provider, snapshots: snapshots, start: TestCalendar.date("2026-08-10"), end: TestCalendar.date("2026-08-13"),
             isCurrentPeriod: false, calendar: calendar, locale: locale

@@ -54,7 +54,7 @@ enum ReportScoping {
     static func showsClaudeSections(_ scope: ReportScope) -> Bool { scope != .codex }
 
     /// The providers a scope shows, Claude first.
-    static func providers(_ scope: ReportScope) -> [ReportProvider] {
+    static func providers(_ scope: ReportScope) -> [UsageProvider] {
         switch scope {
         case .claude: [.claude]
         case .codex: [.codex]
@@ -116,7 +116,7 @@ enum ReportScoping {
 
     /// The tokens of All split into Claude and Codex, Claude first, each with its share in percent.
     static func providerSplit(report: PeriodReport, codex: CodexReportData?, calendar: Calendar = .current) -> [ReportProviderShare] {
-        let tokens = ReportProvider.allCases.map { provider in
+        let tokens = UsageProvider.allCases.map { provider in
             (provider, totals(provider == .claude ? .claude : .codex, report: report, codex: codex, calendar: calendar).current)
         }
         let total = tokens.reduce(0) { $0 + $1.1 }
@@ -167,24 +167,9 @@ enum ReportScoping {
     }
 }
 
-/// A provider the usage report can show, in the order the report lists them.
-enum ReportProvider: String, CaseIterable, Sendable {
-    case claude
-    case codex
-
-    var usageProvider: UsageProvider {
-        switch self {
-        case .claude: .claude
-        case .codex: .codex
-        }
-    }
-
-    var name: String { usageProvider.segmentLabel }
-}
-
 /// One provider's part of the tokens in All, for the split under the totals.
 struct ReportProviderShare: Equatable {
-    let provider: ReportProvider
+    let provider: UsageProvider
     let tokens: Int
     /// Percent of both providers' tokens.
     let percent: Double
@@ -198,7 +183,7 @@ struct ReportProjectRow: Identifiable, Equatable, Sendable {
     /// `nil` when only Claude's encoded project key is known, so there is nothing to reveal.
     let path: String?
     let tokens: Int
-    let providers: Set<ReportProvider>
+    let providers: Set<UsageProvider>
     /// Claude's project keys in the row, the keys into `CostSummary.byProject`.
     let claudeKeys: [String]
 

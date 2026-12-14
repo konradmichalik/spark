@@ -112,7 +112,7 @@ struct ReportScopeBar: View {
     private static func logos(_ scope: ReportScope) -> some View {
         HStack(spacing: 2) {
             ForEach(ReportScoping.providers(scope), id: \.self) { provider in
-                PopoverHeader.logo(for: provider.usageProvider)
+                PopoverHeader.logo(for: provider)
             }
         }
     }

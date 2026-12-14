@@ -176,10 +176,11 @@ struct MenuBarLabel: View {
     @State private var fade: (from: Double, progress: Double)?
     @State private var fadeTask: Task<Void, Never>?
 
+    private var sources: [any UsageSource] { [state, codex] }
+
     private var reading: MenuBarReading {
         MenuBarReading.resolve(
-            claude: state.usageData,
-            codex: codex.isActive ? codex.usage : nil,
+            snapshots: sources.filter(\.isShown).compactMap(\.snapshot),
             value: state.menuBarValue,
             provider: UsageProvider(rawValue: selectedProviderRaw) ?? .claude
         )
@@ -189,37 +190,26 @@ struct MenuBarLabel: View {
         UsageTone(value: reading.value, warning: state.warningThreshold, critical: state.criticalThreshold)
     }
 
-    private var logo: MenuBarLogo? {
+    private var logo: UsageProvider? {
         guard MenuBarIconStyle(stored: state.iconStyle) == .providerLogo else { return nil }
-        return reading.provider == .codex ? .codex : .claude
+        return reading.provider
     }
 
     private var connection: MenuBarConnection {
-        switch reading.provider {
-        case .codex:
-            MenuBarConnection.codex(
-                needsSignIn: codex.needsSignIn, hasError: codex.lastError != nil && !codex.isRateLimited,
-                lastUpdated: codex.usage?.usageData.lastUpdated
-            )
-        case .claude:
-            MenuBarConnection.claude(
-                isAuthenticated: state.isAuthenticated, needsReconnect: state.needsReconnect,
-                hasError: state.lastError != nil && !state.isRateLimited, lastUpdated: state.usageData.lastUpdated
-            )
-        }
+        (sources.first { $0.provider == reading.provider } ?? state).connection
     }
 
     private func isDimmed(now: Date) -> Bool {
-        // Codex is the selected tab but has no data yet: the label shows Claude as a fallback.
-        if UsageProvider(rawValue: selectedProviderRaw) == .codex, codex.isActive, codex.usage == nil {
+        // The selected tab has no data yet: the label shows Claude as a fallback.
+        let selected = UsageProvider(rawValue: selectedProviderRaw) ?? .claude
+        if sources.contains(where: { $0.provider == selected && $0.isShown && $0.snapshot == nil }) {
             return true
         }
         return connection.isStale(now: now)
     }
 
     private func accessibilityText(dimmed: Bool) -> String {
-        let provider = reading.provider == .codex ? "Codex" : "Claude"
-        var text = "Spark, \(provider) \(reading.text)"
+        var text = "Spark, \(reading.provider.name) \(reading.text)"
         switch tone {
         case .warning: text += ", warning"
         case .critical: text += ", critical"
