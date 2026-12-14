@@ -189,9 +189,9 @@ struct MenuBarLabel: View {
         UsageTone(value: reading.value, warning: state.warningThreshold, critical: state.criticalThreshold)
     }
 
-    private var logo: MenuBarLogo? {
+    private var logo: UsageProvider? {
         guard MenuBarIconStyle(stored: state.iconStyle) == .providerLogo else { return nil }
-        return reading.provider == .codex ? .codex : .claude
+        return reading.provider
     }
 
     private var connection: MenuBarConnection {
@@ -218,8 +218,7 @@ struct MenuBarLabel: View {
     }
 
     private func accessibilityText(dimmed: Bool) -> String {
-        let provider = reading.provider == .codex ? "Codex" : "Claude"
-        var text = "Spark, \(provider) \(reading.text)"
+        var text = "Spark, \(reading.provider.name) \(reading.text)"
         switch tone {
         case .warning: text += ", warning"
         case .critical: text += ", critical"

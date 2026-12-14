@@ -72,7 +72,7 @@ struct RingThumb: View {
 }
 
 struct GlyphThumb: View {
-    let logo: MenuBarLogo?
+    let logo: UsageProvider?
 
     var body: some View {
         Image(nsImage: MenuBarGlyph(value: 45, tone: .normal).image(logo: logo))

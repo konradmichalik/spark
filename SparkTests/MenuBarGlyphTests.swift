@@ -43,7 +43,7 @@ final class MenuBarGlyphTests: XCTestCase {
     }
 
     func testImageDrawsWithoutCrashingForEveryLogo() {
-        for logo in [MenuBarLogo?.none, .claude, .codex] {
+        for logo in [UsageProvider?.none, .claude, .codex] {
             let image = MenuBarGlyph(value: 45, tone: .normal).image(logo: logo)
             XCTAssertNotNil(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
         }

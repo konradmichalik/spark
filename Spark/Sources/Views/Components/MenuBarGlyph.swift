@@ -1,11 +1,6 @@
 import AppKit
 import SwiftUI
 
-/// The provider mark drawn in front of the ring in the "with logo" style.
-enum MenuBarLogo: Equatable {
-    case claude, codex
-}
-
 /// The menu bar glyph: twelve dots on a 16pt ring, each one a twelfth, the last partial dot at
 /// proportional opacity (docs/design/rules.md, "Menu bar"). A template image unless the value
 /// reached the warning or critical threshold.
@@ -44,14 +39,14 @@ struct MenuBarGlyph: Equatable {
 
     var isTemplate: Bool { tone == .normal }
 
-    func size(logo: MenuBarLogo?) -> CGSize {
+    func size(logo: UsageProvider?) -> CGSize {
         guard logo != nil else { return Self.ringSize }
         return CGSize(width: Self.logoWidth + Self.logoGap + Self.ringSize.width, height: Self.ringSize.height)
     }
 
     /// `alpha` dims the whole glyph for stale or failed data. It is drawn into the image because
     /// a menu bar label can drop view-level opacity.
-    func image(logo: MenuBarLogo?, alpha: CGFloat = 1) -> NSImage {
+    func image(logo: UsageProvider?, alpha: CGFloat = 1) -> NSImage {
         let base: NSColor = isTemplate ? .black : tone.nsColor
         let opacities = opacities
         let image = NSImage(size: size(logo: logo), flipped: true) { rect in
@@ -72,7 +67,7 @@ struct MenuBarGlyph: Equatable {
         return image
     }
 
-    private static func drawLogo(_ logo: MenuBarLogo, in rect: CGRect, color: NSColor, alpha: CGFloat) {
+    private static func drawLogo(_ logo: UsageProvider, in rect: CGRect, color: NSColor, alpha: CGFloat) {
         switch logo {
         case .claude:
             let path = NSBezierPath(cgPath: ClaudeLogoShape().path(in: rect).cgPath)
