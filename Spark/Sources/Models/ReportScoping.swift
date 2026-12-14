@@ -156,7 +156,7 @@ enum ReportScoping {
 struct ReportProviderShare: Equatable {
     let provider: UsageProvider
     let tokens: Int
-    /// Percent of both providers' tokens.
+    /// Percent of the shown providers' tokens.
     let percent: Double
 }
 

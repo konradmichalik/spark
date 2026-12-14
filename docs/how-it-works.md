@@ -24,6 +24,12 @@ Only sessions that leave a rollout file are counted. Codex Cloud, the desktop ap
 > [!WARNING]
 > The Codex usage endpoint is undocumented as well and has changed shape before. Decoding is lenient: unknown fields are ignored and missing windows are hidden.
 
+## Antigravity
+
+`AntigravityState` runs next to `AppState` and `CodexState` and stays inert until a transcript with token counts exists in `~/.gemini/antigravity-cli/brain/<conversation>/.system_generated/logs/transcript_full.jsonl`. There is no sign-in, no polling and no network access: Spark never reads the CLI's credentials or the keyring. Because it has no plan limit, the provider reports no snapshot, so the menu bar falls back to Claude.
+
+`AntigravitySessionStats` reads one JSON object per step. Only `PLANNER_RESPONSE` steps carry `input_tokens`, `cache_read_tokens` and `output_tokens`, each the step's own count with `input_tokens` excluding the cached part, so fresh tokens are input plus output. A step index counts once, and a conversation without token fields is absent rather than zero. The format is undocumented and the CLI is closed source: lines that do not decode are skipped. A transcript names no working directory, so there is no project split.
+
 ## Project structure
 
 ```text
@@ -31,8 +37,9 @@ Spark/Sources/
   App/        SparkApp.swift — entry point, menu bar controller
   Models/     Models.swift, AppState.swift, StatsModels.swift, Theme.swift,
               CodexState.swift, CodexUsage.swift, CodexSessionStats.swift,
-              CodexTurnSamples.swift, CodexBurnRateRefresh.swift, MenuBarReading.swift
-  Services/   UsageClient.swift, KeychainService.swift, CodexAuthReader.swift, CodexUsageClient.swift
+              CodexTurnSamples.swift, CodexBurnRateRefresh.swift, MenuBarReading.swift,
+              AntigravityState.swift, AntigravitySessionStats.swift
+  Services/   UsageClient.swift, KeychainService.swift, CodexAuthReader.swift, CodexUsageClient.swift, AntigravityHome.swift
   Views/      MenuBarView, ClaudeLogoShape
   Views/Settings/    SettingsView and one file per tab, the shared settings rows and cards
   Views/Report/      WeeklyReportView and its sections

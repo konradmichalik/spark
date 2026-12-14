@@ -7,7 +7,7 @@ struct MenuBarTab: View {
     /// With Codex off there is only one provider to show.
     private var menuBarFootnote: String {
         codex.isActive
-            ? "The menu bar shows the provider of the tab you opened last."
+            ? "The menu bar shows the provider of the tab you opened last. A provider without a plan limit shows Claude."
             : "The menu bar shows Claude. Turn on Codex in Connections to switch."
     }
 
