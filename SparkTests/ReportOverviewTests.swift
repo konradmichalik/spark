@@ -64,8 +64,8 @@ final class ReportOverviewScopingTests: XCTestCase {
 
     func testSessionsAddUpPerScope() {
         XCTAssertEqual(ReportScoping.sessionCount(.all, report: report(), codex: codex), 10)
-        XCTAssertEqual(ReportScoping.sessionCount(.claude, report: report(), codex: codex), 7)
-        XCTAssertEqual(ReportScoping.sessionCount(.codex, report: report(), codex: codex), 3)
+        XCTAssertEqual(ReportScoping.sessionCount(.only(.claude), report: report(), codex: codex), 7)
+        XCTAssertEqual(ReportScoping.sessionCount(.only(.codex), report: report(), codex: codex), 3)
         XCTAssertEqual(ReportScoping.sessionCount(.all, report: report(), codex: nil), 7)
     }
 
@@ -112,7 +112,7 @@ final class ReportOverviewDaysTests: XCTestCase {
 
     private func series(_ claude: [String: Int]) -> ReportDaySeries {
         ReportDaySeries.make(
-            claude: claude, codex: [:], scope: .claude, start: TestCalendar.date("2026-08-10"), end: TestCalendar.date("2026-08-16"),
+            claude: claude, codex: [:], scope: .only(.claude), start: TestCalendar.date("2026-08-10"), end: TestCalendar.date("2026-08-16"),
             now: TestCalendar.date("2026-08-16"), calendar: calendar, locale: locale
         )
     }

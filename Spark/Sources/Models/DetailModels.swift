@@ -48,6 +48,15 @@ enum ActiveSessionText {
 /// The words and shares of the Statistics screen.
 /// What the "Tokens" figure counts, said the same way wherever it appears: fresh tokens, never
 /// the cache reads or cached input that a provider replays on every turn.
+extension UsageProvider {
+    var tokenWording: String {
+        switch self {
+        case .claude: TokenWording.claude
+        case .codex: TokenWording.codex
+        }
+    }
+}
+
 enum TokenWording {
     static let claude = "Fresh tokens: input, output and cache writes. Cache reads are not counted: that is context Claude re-reads "
         + "on every turn, so it is far larger and says little about what you used."

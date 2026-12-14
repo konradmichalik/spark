@@ -82,7 +82,7 @@ enum ReportBreakdown {
                 id: row.id, name: row.name, providers: logos(row.providers, scope: scope),
                 detail: shareText(row.tokens, of: total, locale: locale), tokens: row.tokens,
                 barPercent: StatisticsText.share(row.tokens, of: top),
-                tooltip: projectTooltip(row, cost: scope == .codex ? nil : cost), path: row.path
+                tooltip: projectTooltip(row, cost: scope.includes(.claude) ? cost : nil), path: row.path
             )
         }
     }
@@ -91,8 +91,8 @@ enum ReportBreakdown {
         _ scope: ReportScope, claude: [SessionUsage], cost: CostSummary?, codex: CodexReportData?,
         locale: Locale = .current, timeZone: TimeZone = .current
     ) -> [ReportBreakdownRow] {
-        let claudeSessions = scope == .codex ? [] : claude.map { (session: $0, provider: UsageProvider.claude) }
-        let codexSessions = scope == .claude ? [] : (codex?.topSessions ?? []).map { (session: $0, provider: UsageProvider.codex) }
+        let claudeSessions = !scope.includes(.claude) ? [] : claude.map { (session: $0, provider: UsageProvider.claude) }
+        let codexSessions = !scope.includes(.codex) ? [] : (codex?.topSessions ?? []).map { (session: $0, provider: UsageProvider.codex) }
         let merged = (claudeSessions + codexSessions)
             .sorted { $0.session.tokens != $1.session.tokens ? $0.session.tokens > $1.session.tokens : $0.session.id < $1.session.id }
             .prefix(sessionLimit)

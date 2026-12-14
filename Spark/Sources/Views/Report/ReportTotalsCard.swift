@@ -71,8 +71,7 @@ struct ReportTotalsCard: View {
 
     private var tokenDefinition: String {
         switch scope {
-        case .claude: TokenWording.claude
-        case .codex: TokenWording.codex
+        case .only(let provider): provider.tokenWording
         case .all: TokenWording.both
         }
     }
@@ -113,7 +112,7 @@ struct ReportTotalsCard: View {
     @ViewBuilder
     private var apiCost: some View {
         let note = ReportScoping.costNote(scope)
-        if scope != .codex, let summary = report.costSummary {
+        if scope.includes(.claude), let summary = report.costSummary {
             let tooltip = ReportScoping.costTooltip(
                 StatisticsText.planPriceHint(
                     StatisticsText.costTooltip(summary, planValue: planValue(summary)), planPrice: state.monthlyPlanPrice
@@ -130,7 +129,7 @@ struct ReportTotalsCard: View {
                 }
             }
         } else {
-            let reason = scope == .codex ? note ?? "" : "API prices unavailable. Check your connection."
+            let reason = !scope.includes(.claude) ? note ?? "" : "API prices unavailable. Check your connection."
             ReportFigure(label: "API COST", spoken: reason) {
                 DetailNote(text: reason)
             }

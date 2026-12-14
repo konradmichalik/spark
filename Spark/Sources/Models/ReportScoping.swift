@@ -1,12 +1,28 @@
 import Foundation
 
-/// The provider filter of the usage report.
-enum ReportScope: String, CaseIterable, SegmentLabeled {
-    case all = "All"
-    case claude = "Claude"
-    case codex = "Codex"
+/// The provider filter of the usage report: every provider together, or one of them.
+enum ReportScope: Hashable, SegmentLabeled {
+    case all
+    case only(UsageProvider)
 
-    var segmentLabel: String { rawValue }
+    static let allCases: [ReportScope] = [.all] + UsageProvider.allCases.map { .only($0) }
+
+    /// The providers the scope adds up, in the order the report lists them.
+    var providers: [UsageProvider] {
+        switch self {
+        case .all: UsageProvider.allCases
+        case .only(let provider): [provider]
+        }
+    }
+
+    func includes(_ provider: UsageProvider) -> Bool { providers.contains(provider) }
+
+    var segmentLabel: String {
+        switch self {
+        case .all: "All"
+        case .only(let provider): provider.segmentLabel
+        }
+    }
 }
 
 /// What the report knows about Codex for the shown period and the one before it.
@@ -41,8 +57,8 @@ struct ScopedTotals: Equatable {
 /// API cost and cache notes only use Claude data.
 enum ReportScoping {
     /// Without a second provider the filter is gone and the report is Claude's.
-    static func effective(_ selected: ReportScope, codexShown: Bool) -> ReportScope {
-        codexShown ? selected : .claude
+    static func effective(_ selected: ReportScope, shown: [UsageProvider]) -> ReportScope {
+        shown.count > 1 ? selected : .only(.claude)
     }
 
     /// Cached Codex numbers only count while they were scanned for the period now shown, so a
@@ -51,24 +67,15 @@ enum ReportScoping {
         loadedKey == wantedKey ? data : nil
     }
 
-    static func showsClaudeSections(_ scope: ReportScope) -> Bool { scope != .codex }
-
-    /// The providers a scope shows, Claude first.
-    static func providers(_ scope: ReportScope) -> [UsageProvider] {
-        switch scope {
-        case .claude: [.claude]
-        case .codex: [.codex]
-        case .all: [.claude, .codex]
-        }
-    }
+    static func showsClaudeSections(_ scope: ReportScope) -> Bool { scope.includes(.claude) }
 
     /// API cost keeps its slot in every scope; outside Claude's own scope this says why the value
     /// is partial or missing.
     static func costNote(_ scope: ReportScope) -> String? {
         switch scope {
-        case .claude: nil
         case .all: "Claude only"
-        case .codex: "Not calculated for Codex"
+        case .only(.claude): nil
+        case .only(let provider): "Not calculated for \(provider.name)"
         }
     }
 
@@ -77,11 +84,7 @@ enum ReportScoping {
     }
 
     static func dayTokens(_ scope: ReportScope, claude: [String: Int], codex: [String: Int]) -> [String: Int] {
-        switch scope {
-        case .claude: claude
-        case .codex: codex
-        case .all: claude.merging(codex, uniquingKeysWith: +)
-        }
+        (scope.includes(.claude) ? claude : [:]).merging(scope.includes(.codex) ? codex : [:], uniquingKeysWith: +)
     }
 
     /// Claude's fresh tokens per day from the rollups and the live scan. Rollups outlive deleted
@@ -98,8 +101,8 @@ enum ReportScoping {
     }
 
     static func totals(_ scope: ReportScope, report: PeriodReport, codex: CodexReportData?, calendar: Calendar = .current) -> ScopedTotals {
-        let claudeShare = scope == .codex ? (0, 0) : (report.currentPeriodTokens, report.previousPeriodTokens)
-        let codexShare = scope == .claude ? (0, 0) : (
+        let claudeShare = !scope.includes(.claude) ? (0, 0) : (report.currentPeriodTokens, report.previousPeriodTokens)
+        let codexShare = !scope.includes(.codex) ? (0, 0) : (
             codex?.tokens(from: report.rangeStart, to: report.rangeEnd, calendar: calendar) ?? 0,
             codex?.tokens(from: report.previousStart, to: report.previousEnd, calendar: calendar) ?? 0
         )
@@ -111,21 +114,21 @@ enum ReportScoping {
 
     /// Sessions with activity in the period, both providers added up in All.
     static func sessionCount(_ scope: ReportScope, report: PeriodReport, codex: CodexReportData?) -> Int {
-        (scope == .codex ? 0 : report.sessionCount) + (scope == .claude ? 0 : codex?.sessionCount ?? 0)
+        (scope.includes(.claude) ? report.sessionCount : 0) + (scope.includes(.codex) ? codex?.sessionCount ?? 0 : 0)
     }
 
     /// The tokens of All split into Claude and Codex, Claude first, each with its share in percent.
     static func providerSplit(report: PeriodReport, codex: CodexReportData?, calendar: Calendar = .current) -> [ReportProviderShare] {
         let tokens = UsageProvider.allCases.map { provider in
-            (provider, totals(provider == .claude ? .claude : .codex, report: report, codex: codex, calendar: calendar).current)
+            (provider, totals(.only(provider), report: report, codex: codex, calendar: calendar).current)
         }
         let total = tokens.reduce(0) { $0 + $1.1 }
         return tokens.map { ReportProviderShare(provider: $0.0, tokens: $0.1, percent: StatisticsText.share($0.1, of: total)) }
     }
 
     static func modelRows(_ scope: ReportScope, claude: [ModelRow], codex: CodexReportData?) -> [ModelRow] {
-        let claudeRows = scope == .codex ? [] : claude
-        let codexRows = scope == .claude ? [] : (codex?.modelTokens ?? [:]).filter { $0.value > 0 }.map { model, tokens in
+        let claudeRows = scope.includes(.claude) ? claude : []
+        let codexRows = !scope.includes(.codex) ? [] : (codex?.modelTokens ?? [:]).filter { $0.value > 0 }.map { model, tokens in
             ModelRow(
                 id: "codex-\(model)", label: model, tokens: tokens, family: .other, cost: nil,
                 versions: [ModelRow.Version(label: model, tokens: tokens, cost: nil)], providers: [.codex]
@@ -140,14 +143,14 @@ enum ReportScoping {
     /// row: Claude's `cwd` and Codex's keys are both the directory the CLI ran in. A Claude
     /// project whose transcripts never named a `cwd` cannot be matched and stays its own row.
     static func projectRows(_ scope: ReportScope, claude: [ProjectUsage], codex: CodexReportData?) -> [ReportProjectRow] {
-        let claudeRows: [ReportProjectRow] = scope == .codex ? [] : claude.map { project in
+        let claudeRows: [ReportProjectRow] = !scope.includes(.claude) ? [] : claude.map { project in
             let path = project.cwd.map(normalizedPath)
             return ReportProjectRow(
                 id: path ?? project.key, name: project.displayName, path: path, tokens: project.tokens,
                 providers: [.claude], claudeKeys: [project.key]
             )
         }
-        let codexRows: [ReportProjectRow] = scope == .claude ? [] : (codex?.projectTokens ?? [:]).filter { $0.value > 0 }.map { key, tokens in
+        let codexRows: [ReportProjectRow] = !scope.includes(.codex) ? [] : (codex?.projectTokens ?? [:]).filter { $0.value > 0 }.map { key, tokens in
             let path = normalizedPath(key)
             return ReportProjectRow(
                 id: path, name: ProjectFamily.displayName(forKey: path, cwd: path), path: path, tokens: tokens,

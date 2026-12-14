@@ -125,7 +125,7 @@ final class ReportDayTextTests: XCTestCase {
     }
 
     func testTooltipNamesTheTokensAndTheNote() {
-        XCTAssertEqual(ReportDayText.body(day(claude: 1_200_000, codex: 0, note: "1.4\u{00D7} the daily average"), scope: .claude),
+        XCTAssertEqual(ReportDayText.body(day(claude: 1_200_000, codex: 0, note: "1.4\u{00D7} the daily average"), scope: .only(.claude)),
                        "1.2M tokens\n1.4\u{00D7} the daily average")
         XCTAssertEqual(ReportDayText.body(day(claude: 0, codex: 0), scope: .all), "No use")
     }

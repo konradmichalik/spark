@@ -74,7 +74,8 @@ final class ActivityFiguresTests: XCTestCase {
         let all = figures("2026-10-05", "2026-10-11", today: "2026-10-11", ReportScoping.dayTokens(.all, claude: claude, codex: codex))
         XCTAssertEqual(all.longestStreak, 3)
         XCTAssertEqual(all.busiest?.key, "2026-10-07")
-        let claudeOnly = figures("2026-10-05", "2026-10-11", today: "2026-10-11", ReportScoping.dayTokens(.claude, claude: claude, codex: codex))
+        let claudeDays = ReportScoping.dayTokens(.only(.claude), claude: claude, codex: codex)
+        let claudeOnly = figures("2026-10-05", "2026-10-11", today: "2026-10-11", claudeDays)
         XCTAssertEqual(claudeOnly.activeDays, 2)
         XCTAssertEqual(claudeOnly.busiest?.key, "2026-10-06")
     }
