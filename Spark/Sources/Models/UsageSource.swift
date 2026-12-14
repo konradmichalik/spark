@@ -29,6 +29,11 @@ protocol UsageSource: AnyObject {
     /// The latest figures, `nil` before the first poll.
     var snapshot: ProviderSnapshot? { get }
     var connection: MenuBarConnection { get }
+    var isLoading: Bool { get }
+    var lastUpdated: Date? { get }
+    /// Plan and sign-in route for the provider tab's tooltip.
+    var tabTooltip: String? { get }
+    func refresh() async
 }
 
 extension ProviderSnapshot {
@@ -48,6 +53,13 @@ extension AppState: UsageSource {
     var provider: UsageProvider { .claude }
     var isShown: Bool { true }
     var snapshot: ProviderSnapshot? { ProviderSnapshot(claude: usageData) }
+    var lastUpdated: Date? { usageData.lastUpdated }
+
+    var tabTooltip: String? {
+        ProviderTabSummary.tooltip(plan: accountTier.displayName, signIn: "via \(authMethod.rawValue)")
+    }
+
+    func refresh() async { await fetchUsage() }
 
     var connection: MenuBarConnection {
         .claude(
@@ -61,6 +73,13 @@ extension CodexState: UsageSource {
     var provider: UsageProvider { .codex }
     var isShown: Bool { isActive }
     var snapshot: ProviderSnapshot? { usage.map(ProviderSnapshot.init(codex:)) }
+    var lastUpdated: Date? { usage?.usageData.lastUpdated }
+
+    var tabTooltip: String? {
+        ProviderTabSummary.tooltip(plan: ProviderTabSummary.codexPlan(usage?.planDisplayName), signIn: "via Codex CLI")
+    }
+
+    func refresh() async { await fetchUsage(force: true) }
 
     var connection: MenuBarConnection {
         .codex(needsSignIn: needsSignIn, hasError: lastError != nil && !isRateLimited, lastUpdated: usage?.usageData.lastUpdated)

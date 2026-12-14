@@ -10,6 +10,12 @@ final class UsageSourceTests: XCTestCase {
         var isShown: Bool
         var snapshot: ProviderSnapshot?
         var connection: MenuBarConnection
+        var isLoading = false
+        var lastUpdated: Date?
+        var tabTooltip: String?
+        private(set) var refreshCount = 0
+
+        func refresh() async { refreshCount += 1 }
 
         init(_ provider: UsageProvider, isShown: Bool = true, snapshot: ProviderSnapshot?) {
             self.provider = provider
@@ -50,6 +56,17 @@ final class UsageSourceTests: XCTestCase {
     func testSourceWithoutDataGivesNoTabValue() {
         let codex = TestSource(.codex, snapshot: nil)
         XCTAssertNil(MenuBarReading.providerValue(for: .codex, snapshots: [codex].compactMap(\.snapshot), mode: "session"))
+    }
+
+    func testRefreshAndLastUpdatedGoThroughTheProtocol() async {
+        let source = TestSource(.codex, snapshot: nil)
+        source.lastUpdated = Date(timeIntervalSince1970: 100)
+        let erased: any UsageSource = source
+
+        await erased.refresh()
+
+        XCTAssertEqual(source.refreshCount, 1)
+        XCTAssertEqual(erased.lastUpdated, Date(timeIntervalSince1970: 100))
     }
 
     func testClaudeStateConformsAndReportsItsOwnFigures() {

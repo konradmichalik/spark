@@ -15,9 +15,13 @@ struct MenuBarView: View {
     /// Falls back to Claude whenever Codex is switched off or its sign-in disappears, so a
     /// remembered Codex selection never leaves the popover on an empty tab.
     private var provider: UsageProvider {
-        guard codex.isActive else { return .claude }
-        return UsageProvider(rawValue: selectedProviderRaw) ?? .claude
+        let selected = UsageProvider(rawValue: selectedProviderRaw) ?? .claude
+        return sources.contains { $0.provider == selected && $0.isShown } ? selected : .claude
     }
+
+    private var sources: [any UsageSource] { [state, codex] }
+
+    private var current: any UsageSource { sources.first { $0.provider == provider } ?? state }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -120,13 +124,9 @@ struct MenuBarView: View {
     }
 
     private func refresh() {
-        switch provider {
-        case .claude: Task { await state.fetchUsage() }
-        case .codex: Task { await codex.fetchUsage(force: true) }
-        }
+        let source = current
+        Task { await source.refresh() }
     }
-
-    private var sources: [any UsageSource] { [state, codex] }
 
     private var tabs: [ProviderTab] {
         UsageProvider.allCases.map { provider in
@@ -137,26 +137,12 @@ struct MenuBarView: View {
                 provider: provider,
                 value: value,
                 tone: UsageTone(value: value ?? 0, warning: state.warningThreshold, critical: state.criticalThreshold),
-                tooltip: tabTooltip(provider)
+                tooltip: sources.first { $0.provider == provider }?.tabTooltip
             )
         }
     }
 
-    private func tabTooltip(_ provider: UsageProvider) -> String? {
-        switch provider {
-        case .claude:
-            ProviderTabSummary.tooltip(plan: state.accountTier.displayName, signIn: "via \(state.authMethod.rawValue)")
-        case .codex:
-            ProviderTabSummary.tooltip(plan: ProviderTabSummary.codexPlan(codex.usage?.planDisplayName), signIn: "via Codex CLI")
-        }
-    }
+    private var isLoading: Bool { current.isLoading }
 
-    private var isLoading: Bool {
-        provider == .codex ? codex.isLoading : state.isLoading
-    }
-
-    private var lastUpdated: Date? {
-        guard provider == .codex else { return state.usageData.lastUpdated }
-        return codex.usage?.usageData.lastUpdated
-    }
+    private var lastUpdated: Date? { current.lastUpdated }
 }

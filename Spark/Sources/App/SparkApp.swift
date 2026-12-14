@@ -196,23 +196,13 @@ struct MenuBarLabel: View {
     }
 
     private var connection: MenuBarConnection {
-        switch reading.provider {
-        case .codex:
-            MenuBarConnection.codex(
-                needsSignIn: codex.needsSignIn, hasError: codex.lastError != nil && !codex.isRateLimited,
-                lastUpdated: codex.usage?.usageData.lastUpdated
-            )
-        case .claude:
-            MenuBarConnection.claude(
-                isAuthenticated: state.isAuthenticated, needsReconnect: state.needsReconnect,
-                hasError: state.lastError != nil && !state.isRateLimited, lastUpdated: state.usageData.lastUpdated
-            )
-        }
+        (sources.first { $0.provider == reading.provider } ?? state).connection
     }
 
     private func isDimmed(now: Date) -> Bool {
-        // Codex is the selected tab but has no data yet: the label shows Claude as a fallback.
-        if UsageProvider(rawValue: selectedProviderRaw) == .codex, codex.isActive, codex.usage == nil {
+        // The selected tab has no data yet: the label shows Claude as a fallback.
+        let selected = UsageProvider(rawValue: selectedProviderRaw) ?? .claude
+        if sources.contains(where: { $0.provider == selected && $0.isShown && $0.snapshot == nil }) {
             return true
         }
         return connection.isStale(now: now)
