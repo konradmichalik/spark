@@ -26,7 +26,13 @@ struct ProviderScreen: View {
                     isLoadingVolumeHistory: codex.isLoadingVolumeHistory,
                     onRequestVolume: codex.refreshVolumeHistory
                 )
-            case .antigravity: DetailNote(text: "No history graph for Antigravity.")
+            case .antigravity:
+                HistoryScreen(
+                    history: [], rollups: [:], showsLimits: false, volumeSource: "Antigravity",
+                    volumeTokensByDay: antigravity.volumeTokensByDay,
+                    isLoadingVolumeHistory: antigravity.isLoadingVolumeHistory,
+                    onRequestVolume: antigravity.refreshVolumeHistory
+                )
             }
         case .sessions:
             SessionsScreen(sessions: state.activeSessions)

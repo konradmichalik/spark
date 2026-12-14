@@ -7,8 +7,14 @@ struct AntigravityOverview: View {
 
     var body: some View {
         DetailNote(text: "Tokens of local Antigravity CLI sessions. There is no plan limit to show.")
+        if let days = antigravity.volumeTokensByDay, days.values.contains(where: { $0 > 0 }) {
+            VolumeCard(days: VolumeDaySeries.build(tokensByDay: days, timeRange: .sevenDays)) { open(.history) }
+        }
         OverviewRows(rows: rows, onOpen: open)
-            .onAppear { antigravity.refreshStats() }
+            .onAppear {
+                antigravity.refreshStats()
+                antigravity.refreshVolumeHistory()
+            }
     }
 
     private var rows: [OverviewRow] {
@@ -17,6 +23,39 @@ struct AntigravityOverview: View {
             screen: .statistics, icon: .dots(.statistics), label: "Statistics",
             value: OverviewSummary.statisticsValue(tokens: stats.realTokens, messages: stats.messageCount)
         )]
+    }
+}
+
+/// The last seven days' tokens as dot columns, the overview's way into the Volume graph.
+private struct VolumeCard: View {
+    let days: [VolumeDay]
+    let onOpen: () -> Void
+
+    var body: some View {
+        let columns = VolumeColumns.make(days)
+        Button(action: onOpen) {
+            PaperCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        Text("Daily tokens").font(.system(size: 12.5)).foregroundStyle(Theme.ink)
+                        Spacer()
+                        Text("7 days").font(.system(size: 11)).foregroundStyle(Theme.inkSecondary)
+                        TablerIconView(.chevronRight, size: 11, color: Theme.inkTertiary)
+                    }
+                    DotColumnsChart(columns: columns) { VolumeHover.text(for: $0, days: days, columns: columns) }
+                        .frame(height: 56)
+                        .accessibilityHidden(true)
+                    HistoryAxisLabels(labels: HistoryAxis.labels(items: HistoryLayout.items(columns), columns: columns, includesDate: true))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Daily tokens, last 7 days")
+        .accessibilityValue("\(formatTokenCount(days.reduce(0) { $0 + ($1.tokens) })) tokens in total")
+        .accessibilityHint("Opens the volume graph")
     }
 }
 

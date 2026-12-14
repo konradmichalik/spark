@@ -47,7 +47,7 @@ With **Forecast** enabled, Codex shows where the current session is expected to 
 
 ## Antigravity
 
-Spark counts the tokens of local Antigravity CLI (`agy`) sessions on this Mac and adds an **Antigravity** tab once a transcript carries token counts. It shows statistics only: messages, sessions, tokens and the top models for the chosen period. There is no plan limit, history graph or forecast, and Spark never reads the CLI's sign-in or contacts Google. Fresh tokens are input plus output; cached input is not counted. Older CLI versions write no token counts, so their sessions do not appear. Turn the tab off on the Antigravity card under **Settings → Connections**. The menu bar keeps showing Claude's value while this tab is selected.
+Spark counts the tokens of local Antigravity CLI (`agy`) sessions on this Mac and adds an **Antigravity** tab once a transcript carries token counts. It shows statistics only: a seven-day graph of daily tokens (it opens the Volume graph with 7 and 30 days), and under Statistics the messages, sessions, tokens and top models for the chosen period. There is no plan limit, limits history or forecast, and Spark never reads the CLI's sign-in or contacts Google. Fresh tokens are input plus output; cached input is not counted. Older CLI versions write no token counts, so their sessions do not appear. Turn the tab off on the Antigravity card under **Settings → Connections**. The menu bar keeps showing Claude's value while this tab is selected.
 
 ## Settings
 

@@ -96,8 +96,11 @@ extension AntigravityState: UsageSource {
     var connection: MenuBarConnection { .localOnly }
     var isLoading: Bool { false }
     var history: [UsageSnapshot] { [] }
-    var lastUpdated: Date? { nil }
+    var lastUpdated: Date? { scannedAt }
     var tabTooltip: String? { "Local CLI sessions" }
 
-    func refresh() async { refreshStats() }
+    func refresh() async {
+        refreshStats()
+        refreshVolumeHistory()
+    }
 }
