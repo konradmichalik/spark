@@ -15,7 +15,7 @@ struct ReportDay: Identifiable, Equatable, Sendable {
 
     var total: Int { tokens.values.reduce(0, +) }
     /// The first provider's tokens, the bottom of a stacked column.
-    var leadTokens: Int { UsageProvider.allCases.first.flatMap { tokens[$0] } ?? 0 }
+    var leadTokens: Int { tokens[.lead] ?? 0 }
     var id: String { key }
 }
 
@@ -33,8 +33,8 @@ struct ReportDaySeries: Equatable, Sendable {
     /// The mean of the finished days with use. `nil` below `AverageComparison.minimumActiveDays`.
     let dailyAverage: Int?
 
-    /// `claude` and `codex` are fresh tokens per day key; the scope leaves out the provider it
-    /// does not cover.
+    /// Each provider's `dayTokens` are fresh tokens per day key; the scope leaves out the providers
+    /// it does not cover.
     static func make(
         data: [ProviderReportData], scope: ReportScope, start: Date, end: Date,
         now: Date = Date(), calendar: Calendar = .current, locale: Locale = .current

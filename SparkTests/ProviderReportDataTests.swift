@@ -25,6 +25,23 @@ final class ProviderReportDataTests: XCTestCase {
         XCTAssertEqual(data.dayTokens, ["2026-08-15": 1000])
     }
 
+    func testClaudeCarriesItsModelsProjectsAndSessions() {
+        let session = SessionUsage(id: "s1", displayName: "app-a", tokens: 10, start: nil, duration: nil)
+        let report = PeriodReport.build(
+            rollups: [:], modelTotals: ["claude-opus-4-1": 10],
+            topProjects: [ProjectUsage(key: "-work-app", displayName: "app", tokens: 10, cwd: "/work/app/")],
+            topSessions: [session], sessionCount: 4, now: TestCalendar.date("2026-08-21", calendar: calendar), calendar: calendar
+        )
+
+        let data = ProviderReportData.claude(report, dayTokens: [:])
+
+        XCTAssertEqual(data.models.map(\.label), ["Opus"])
+        XCTAssertEqual(data.projects.map(\.id), ["/work/app"], "a project with a working directory is keyed by it")
+        XCTAssertEqual(data.projects.first?.claudeKeys, ["-work-app"])
+        XCTAssertEqual(data.topSessions.map(\.id), ["s1"])
+        XCTAssertEqual(data.sessionCount, 4)
+    }
+
     func testCodexSumsItsDaysOverTheReportRanges() {
         let codex = CodexReportData(
             dayTokens: ["2026-08-16": 300, "2026-08-09": 100, "2026-08-21": 50, "2026-08-01": 999],

@@ -53,7 +53,7 @@ struct ReportDayColumns: View {
         _ days: [ReportDay], stacks: [ReportColumnStack], frame: ReportColumnFrame, in context: inout GraphicsContext, size: CGSize
     ) {
         let bottom = size.height - ReportColumnLayout.dotSize / 2
-        let restColour = scope == .all ? UsageProvider.allCases.last?.dotColour ?? Theme.ink : Theme.ink
+        let restColour = scope == .all ? UsageProvider.restColour : Theme.ink
         for (index, day) in days.enumerated() where !day.isFuture {
             let x = ReportColumnLayout.centerX(index: index, count: days.count, width: size.width)
             let stack = stacks[index]
@@ -88,10 +88,17 @@ struct ReportDayColumns: View {
 }
 
 extension UsageProvider {
-    /// A provider's dots where they share a graph: the first provider ink, the others ink at 50 %,
-    /// which keeps 3:1 on `card` (docs/design/rules.md, "Dot language").
+    /// The provider drawn first where they share a graph: at the bottom of a stacked column, left in
+    /// the split bar.
+    static var lead: UsageProvider { allCases[0] }
+
+    /// Dots where providers share a graph: the lead in ink, the others in ink at 50 %, which keeps 3:1
+    /// on `card` (docs/design/rules.md, "Dot language").
+    static let leadColour = Theme.ink
+    static let restColour = Theme.ink.opacity(0.5)
+
     var dotColour: Color {
-        self == UsageProvider.allCases.first ? Theme.ink : Theme.ink.opacity(0.5)
+        self == .lead ? Self.leadColour : Self.restColour
     }
 }
 

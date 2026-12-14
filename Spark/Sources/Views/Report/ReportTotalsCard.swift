@@ -163,7 +163,7 @@ struct ReportProviderSplit: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ReportSplitBar(
-                leadPercent: shares.first { $0.provider == UsageProvider.allCases.first }?.percent ?? 0,
+                leadPercent: shares.first { $0.provider == .lead }?.percent ?? 0,
                 hasUse: shares.contains { $0.tokens > 0 }
             )
             .frame(height: 6)
@@ -202,10 +202,8 @@ private struct ReportSplitBar: View {
             Canvas { context, size in
                 let layout = DotBarLayout(count: DotBarLayout.count(width: size.width, pitch: Self.pitch), value: value)
                 let leadDots = Int((Double(layout.dots.count) * leadPercent / 100).rounded())
-                let leadColour = UsageProvider.allCases.first?.dotColour ?? Theme.ink
-                let restColour = UsageProvider.allCases.last?.dotColour ?? Theme.ink
                 for (position, dot) in frame.dots(of: layout).enumerated() {
-                    let colour = dot != .filled ? Theme.dotTrack : (position < leadDots ? leadColour : restColour)
+                    let colour = dot != .filled ? Theme.dotTrack : (position < leadDots ? UsageProvider.leadColour : UsageProvider.restColour)
                     let centerX = Self.pitch * CGFloat(position) + Self.pitch / 2
                     let rect = CGRect(x: centerX - Self.dotSize / 2, y: size.height / 2 - Self.dotSize / 2, width: Self.dotSize, height: Self.dotSize)
                     context.fill(Path(ellipseIn: rect), with: .color(colour))

@@ -27,9 +27,10 @@ struct WeeklyReportView: View {
                 .frame(minHeight: 52)
             Rectangle().fill(Theme.hairline).frame(height: 1)
             if let report = state.weeklyReport, screen != .overview || codexShown {
+                let providers = providerData(report)
                 ReportScopeBar(
                     selection: $selectedScope, screen: $screen, scope: scope, showsFilter: codexShown,
-                    tokens: { ReportScoping.totals($0, data: providerData(report)).current }
+                    tokens: { ReportScoping.totals($0, data: providers).current }
                 )
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
@@ -79,13 +80,13 @@ struct WeeklyReportView: View {
         ReportScoping.codexData(cachedCodexData, loadedFor: codexLoadedKey, wanted: codexLoadKey)
     }
 
-    /// Codex counts once it is active, or when signed out but its local files still hold use.
     /// Every provider's numbers for the shown period, in the order the report lists them.
     private func providerData(_ report: PeriodReport) -> [ProviderReportData] {
         let claudeDays = ReportScoping.persistedDayTokens(rollups: state.rollups, live: report.dayTokens)
         return [.claude(report, dayTokens: claudeDays), .codex(codexData, report: report)]
     }
 
+    /// Codex counts once it is active, or when signed out but its local files still hold use.
     private var codexShown: Bool { codex.isActive || codexData?.hasUse == true }
 
     private var isLoadingCodexData: Bool { codex.isEnabled && codexLoadedKey != codexLoadKey }
