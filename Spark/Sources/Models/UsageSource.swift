@@ -26,7 +26,8 @@ protocol UsageSource: AnyObject {
     var provider: UsageProvider { get }
     /// False while the provider is switched off or unavailable, so it takes no tab and no menu bar value.
     var isShown: Bool { get }
-    /// The latest figures, `nil` before the first poll.
+    /// The latest figures. `nil` while the provider has no data yet (Codex before its first poll);
+    /// Claude always reports its current `usageData`.
     var snapshot: ProviderSnapshot? { get }
     var connection: MenuBarConnection { get }
     var isLoading: Bool { get }

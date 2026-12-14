@@ -75,4 +75,24 @@ final class UsageSourceTests: XCTestCase {
         XCTAssertTrue(state.isShown)
         XCTAssertEqual(state.snapshot?.provider, .claude)
     }
+
+    func testClaudeConnectionNeedsASignInUntilAuthenticated() {
+        let state = AppState()
+        XCTAssertTrue(state.connection.needsSignIn)
+        XCTAssertFalse(state.connection.needsReconnect)
+
+        state.isAuthenticated = true
+        XCTAssertFalse(state.connection.needsSignIn)
+
+        state.needsReconnect = true
+        XCTAssertTrue(state.connection.needsReconnect)
+    }
+
+    func testCodexConnectionIsStaleBeforeTheFirstPollAndHiddenWhenUnavailable() {
+        let codex = CodexState(historyURL: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json"))
+        XCTAssertEqual(codex.provider, .codex)
+        XCTAssertFalse(codex.isShown)
+        XCTAssertNil(codex.snapshot)
+        XCTAssertTrue(codex.connection.isStale(now: Date()))
+    }
 }

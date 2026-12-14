@@ -28,7 +28,7 @@ struct MenuBarView: View {
             PopoverHeader(
                 provider: provider,
                 screen: $screen,
-                showTabs: codex.isActive,
+                showTabs: sources.filter(\.isShown).count > 1,
                 tabs: tabs,
                 isLoading: isLoading,
                 onSelect: select,
@@ -129,9 +129,10 @@ struct MenuBarView: View {
     }
 
     private var tabs: [ProviderTab] {
-        UsageProvider.allCases.map { provider in
+        let snapshots = sources.compactMap(\.snapshot)
+        return UsageProvider.allCases.map { provider in
             let value = showProviderTabValues
-                ? MenuBarReading.providerValue(for: provider, snapshots: sources.compactMap(\.snapshot), mode: "session")
+                ? MenuBarReading.providerValue(for: provider, snapshots: snapshots, mode: "session")
                 : nil
             return ProviderTab(
                 provider: provider,
