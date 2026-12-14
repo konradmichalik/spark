@@ -180,7 +180,7 @@ extension UsageProvider {
         switch self {
         case .claude: nil
         case .codex: .brandOpenai
-        case .antigravity: .brandGoogle
+        case .antigravity: .brandAntigravity
         }
     }
 }
