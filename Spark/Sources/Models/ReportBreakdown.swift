@@ -37,7 +37,7 @@ enum ReportBreakdown {
         _ tab: ReportBreakdownTab, scope: ReportScope, report: PeriodReport, codex: CodexReportData?,
         locale: Locale = .current, timeZone: TimeZone = .current
     ) -> [ReportBreakdownRow] {
-        let cost = ReportScoping.showsClaudeSections(scope) ? report.costSummary : nil
+        let cost = scope.includes(.claude) ? report.costSummary : nil
         switch tab {
         case .models:
             let claude = ModelRow.rows(from: report.modelTotals, costByModel: cost?.byModel)
@@ -91,8 +91,8 @@ enum ReportBreakdown {
         _ scope: ReportScope, claude: [SessionUsage], cost: CostSummary?, codex: CodexReportData?,
         locale: Locale = .current, timeZone: TimeZone = .current
     ) -> [ReportBreakdownRow] {
-        let claudeSessions = !scope.includes(.claude) ? [] : claude.map { (session: $0, provider: UsageProvider.claude) }
-        let codexSessions = !scope.includes(.codex) ? [] : (codex?.topSessions ?? []).map { (session: $0, provider: UsageProvider.codex) }
+        let claudeSessions = scope.includes(.claude) ? claude.map { (session: $0, provider: UsageProvider.claude) } : []
+        let codexSessions = scope.includes(.codex) ? (codex?.topSessions ?? []).map { (session: $0, provider: UsageProvider.codex) } : []
         let merged = (claudeSessions + codexSessions)
             .sorted { $0.session.tokens != $1.session.tokens ? $0.session.tokens > $1.session.tokens : $0.session.id < $1.session.id }
             .prefix(sessionLimit)

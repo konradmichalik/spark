@@ -56,9 +56,10 @@ struct ScopedTotals: Equatable {
 /// Which sections the report shows for a scope and how the scopes combine their numbers. Pace,
 /// API cost and cache notes only use Claude data.
 enum ReportScoping {
-    /// Without a second provider the filter is gone and the report is Claude's.
+    /// A scope that names a provider that is not shown falls back to Claude, so a report without a
+    /// second provider has no filter.
     static func effective(_ selected: ReportScope, shown: [UsageProvider]) -> ReportScope {
-        shown.count > 1 ? selected : .only(.claude)
+        selected.providers.allSatisfy(shown.contains) ? selected : .only(.claude)
     }
 
     /// Cached Codex numbers only count while they were scanned for the period now shown, so a
@@ -66,8 +67,6 @@ enum ReportScoping {
     static func codexData(_ data: CodexReportData?, loadedFor loadedKey: String?, wanted wantedKey: String) -> CodexReportData? {
         loadedKey == wantedKey ? data : nil
     }
-
-    static func showsClaudeSections(_ scope: ReportScope) -> Bool { scope.includes(.claude) }
 
     /// API cost keeps its slot in every scope; outside Claude's own scope this says why the value
     /// is partial or missing.

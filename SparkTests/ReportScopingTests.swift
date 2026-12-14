@@ -29,6 +29,8 @@ final class ReportScopingTests: XCTestCase {
         XCTAssertEqual(ReportScoping.effective(.all, shown: [.claude]), .only(.claude))
         XCTAssertEqual(ReportScoping.effective(.only(.codex), shown: [.claude]), .only(.claude))
         XCTAssertEqual(ReportScoping.effective(.only(.codex), shown: [.claude, .codex]), .only(.codex))
+        XCTAssertEqual(ReportScoping.effective(.all, shown: [.claude, .codex]), .all)
+        XCTAssertEqual(ReportScoping.effective(.only(.claude), shown: [.claude, .codex]), .only(.claude))
     }
 
     func testDayTokensCombineByScope() {
@@ -65,10 +67,12 @@ final class ReportScopingTests: XCTestCase {
         XCTAssertEqual(ReportScoping.totals(.all, report: report, codex: nil, calendar: calendar).current, 1000)
     }
 
-    func testSectionVisibilityPerScope() {
-        XCTAssertTrue(ReportScoping.showsClaudeSections(.only(.claude)))
-        XCTAssertTrue(ReportScoping.showsClaudeSections(.all))
-        XCTAssertFalse(ReportScoping.showsClaudeSections(.only(.codex)))
+    func testScopeIncludesTheProvidersItAddsUp() {
+        XCTAssertTrue(ReportScope.only(.claude).includes(.claude))
+        XCTAssertFalse(ReportScope.only(.claude).includes(.codex))
+        XCTAssertTrue(ReportScope.all.includes(.claude))
+        XCTAssertTrue(ReportScope.all.includes(.codex))
+        XCTAssertFalse(ReportScope.only(.codex).includes(.claude))
     }
 
     func testCostNoteGivesTheReasonOutsideClaude() {

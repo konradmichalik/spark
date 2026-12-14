@@ -71,7 +71,8 @@ struct ReportTotalsCard: View {
 
     private var tokenDefinition: String {
         switch scope {
-        case .only(let provider): provider.tokenWording
+        case .only(.claude): TokenWording.claude
+        case .only(.codex): TokenWording.codex
         case .all: TokenWording.both
         }
     }
@@ -129,7 +130,7 @@ struct ReportTotalsCard: View {
                 }
             }
         } else {
-            let reason = !scope.includes(.claude) ? note ?? "" : "API prices unavailable. Check your connection."
+            let reason = scope.includes(.claude) ? "API prices unavailable. Check your connection." : note ?? ""
             ReportFigure(label: "API COST", spoken: reason) {
                 DetailNote(text: reason)
             }
@@ -146,7 +147,7 @@ struct ReportTotalsCard: View {
     /// Multi-turn use keeps the hit rate near the ceiling, so it only shows when it drops.
     @ViewBuilder
     private var cacheWarning: some View {
-        if ReportScoping.showsClaudeSections(scope), let rate = report.cacheHitRate, rate < Self.cacheHitRateWarningThreshold {
+        if scope.includes(.claude), let rate = report.cacheHitRate, rate < Self.cacheHitRateWarningThreshold {
             let previous = report.previousCacheHitRate.flatMap { $0 > rate ? $0 : nil }
             let was = previous.map { " (was \(UsageFormat.percent($0 * 100)))" } ?? ""
             WarningBanner(message: "Cache hit rate dropped to \(UsageFormat.percent(rate * 100))\(was)")
