@@ -6,7 +6,7 @@ struct ReportLimits: Equatable, Sendable {
     static let noHistoryText = "No limit history for that period."
     static let notEnoughDataText = "Not enough data yet."
 
-    let provider: ReportProvider
+    let provider: UsageProvider
     /// One per calendar day of the range, as `PaceDaySeries` builds them.
     let days: [PaceDay]
     /// The highest weekly value of the range. `nil` without a weekly window in it.
@@ -23,7 +23,7 @@ struct ReportLimits: Equatable, Sendable {
     var hasHistory: Bool { days.contains(where: \.hasData) }
 
     static func make(
-        provider: ReportProvider, snapshots: [UsageSnapshot], start: Date, end: Date, isCurrentPeriod: Bool,
+        provider: UsageProvider, snapshots: [UsageSnapshot], start: Date, end: Date, isCurrentPeriod: Bool,
         calendar: Calendar = .current, locale: Locale = .current
     ) -> ReportLimits {
         let days = PaceDaySeries.build(snapshots: snapshots, start: start, end: end, calendar: calendar)

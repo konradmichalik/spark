@@ -11,7 +11,7 @@ struct ModelRow: Identifiable {
     /// The family's model versions, largest first, with dated snapshots merged into their version.
     let versions: [Version]
     /// Which providers' models the row holds, for the logos in the report's All scope.
-    let providers: Set<ReportProvider>
+    let providers: Set<UsageProvider>
 
     struct Version {
         let label: String

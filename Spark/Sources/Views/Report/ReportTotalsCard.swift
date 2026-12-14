@@ -203,7 +203,7 @@ private struct ReportSplitBar: View {
                 let layout = DotBarLayout(count: DotBarLayout.count(width: size.width, pitch: Self.pitch), value: value)
                 let claudeDots = Int((Double(layout.dots.count) * claudePercent / 100).rounded())
                 for (position, dot) in frame.dots(of: layout).enumerated() {
-                    let colour = dot != .filled ? Theme.dotTrack : (position < claudeDots ? ReportProvider.claude : .codex).dotColour
+                    let colour = dot != .filled ? Theme.dotTrack : (position < claudeDots ? UsageProvider.claude : .codex).dotColour
                     let centerX = Self.pitch * CGFloat(position) + Self.pitch / 2
                     let rect = CGRect(x: centerX - Self.dotSize / 2, y: size.height / 2 - Self.dotSize / 2, width: Self.dotSize, height: Self.dotSize)
                     context.fill(Path(ellipseIn: rect), with: .color(colour))

@@ -9,6 +9,8 @@ enum UsageProvider: String, CaseIterable, SegmentLabeled {
         case .codex: "Codex"
         }
     }
+
+    var name: String { segmentLabel }
 }
 
 extension UsageProvider {

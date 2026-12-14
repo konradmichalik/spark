@@ -50,7 +50,7 @@ private struct ReportLimitRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 6) {
-                PopoverHeader.logo(for: limits.provider.usageProvider)
+                PopoverHeader.logo(for: limits.provider)
                 Text(name)
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(Theme.ink)

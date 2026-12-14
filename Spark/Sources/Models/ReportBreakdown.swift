@@ -14,7 +14,7 @@ struct ReportBreakdownRow: Identifiable, Equatable {
     let id: String
     let name: String
     /// The providers whose logos lead the row, Claude first; empty outside All.
-    let providers: [ReportProvider]
+    let providers: [UsageProvider]
     /// The row's share of the scope's total, or a session's start and duration.
     let detail: String
     let tokens: Int
@@ -91,8 +91,8 @@ enum ReportBreakdown {
         _ scope: ReportScope, claude: [SessionUsage], cost: CostSummary?, codex: CodexReportData?,
         locale: Locale = .current, timeZone: TimeZone = .current
     ) -> [ReportBreakdownRow] {
-        let claudeSessions = scope == .codex ? [] : claude.map { (session: $0, provider: ReportProvider.claude) }
-        let codexSessions = scope == .claude ? [] : (codex?.topSessions ?? []).map { (session: $0, provider: ReportProvider.codex) }
+        let claudeSessions = scope == .codex ? [] : claude.map { (session: $0, provider: UsageProvider.claude) }
+        let codexSessions = scope == .claude ? [] : (codex?.topSessions ?? []).map { (session: $0, provider: UsageProvider.codex) }
         let merged = (claudeSessions + codexSessions)
             .sorted { $0.session.tokens != $1.session.tokens ? $0.session.tokens > $1.session.tokens : $0.session.id < $1.session.id }
             .prefix(sessionLimit)
@@ -123,8 +123,8 @@ enum ReportBreakdown {
         return share > 0 && share < 0.5 ? "<" + UsageFormat.percent(1, locale: locale) : UsageFormat.percent(share, locale: locale)
     }
 
-    private static func logos(_ providers: Set<ReportProvider>, scope: ReportScope) -> [ReportProvider] {
-        scope == .all ? ReportProvider.allCases.filter(providers.contains) : []
+    private static func logos(_ providers: Set<UsageProvider>, scope: ReportScope) -> [UsageProvider] {
+        scope == .all ? UsageProvider.allCases.filter(providers.contains) : []
     }
 
     /// API cost exists only for Claude's part, so a row Codex also worked in says so.
