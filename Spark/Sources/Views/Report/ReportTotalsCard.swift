@@ -168,9 +168,15 @@ struct ReportProviderSplit: View {
                 hasUse: shares.contains { $0.tokens > 0 }
             )
             .frame(height: 6)
-            HStack(spacing: 16) {
-                ForEach(shares, id: \.provider) { item($0) }
-                Spacer(minLength: 0)
+            // Three providers do not fit side by side in the narrowest window: the rows stack then.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 16) {
+                    ForEach(shares, id: \.provider) { item($0) }
+                    Spacer(minLength: 0)
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(shares, id: \.provider) { item($0) }
+                }
             }
         }
     }
@@ -184,6 +190,8 @@ struct ReportProviderSplit: View {
                 .foregroundStyle(Theme.inkSecondary)
         }
         .font(.system(size: 12))
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(share.provider.name)
         .accessibilityValue("\(formatTokenCount(share.tokens)) tokens, \(UsageFormat.percent(share.percent))")

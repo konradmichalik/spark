@@ -219,6 +219,8 @@ struct WeeklyReportView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Theme.ink)
                 .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
                 .frame(minWidth: 110)
             navigationButton(.chevronRight, label: "Next \(noun)", enabled: state.canGoToLaterPeriod, action: state.goToLaterPeriod)
         }
