@@ -9,7 +9,7 @@ struct AntigravityMark: View {
         Image("AntigravityMark")
             .resizable()
             .interpolation(.high)
-            .aspectRatio(contentMode: .fit)
+            .scaledToFit()
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
