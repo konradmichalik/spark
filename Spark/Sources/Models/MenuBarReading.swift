@@ -15,7 +15,7 @@ enum UsageProvider: String, CaseIterable, SegmentLabeled {
 }
 
 extension UsageProvider {
-    /// Spark reads only local token counts for Antigravity, no plan limit to draw.
+    /// Antigravity has no limit history, so the report has no Limits figures for it.
     var hasLimits: Bool { self != .antigravity }
 
     /// The `@AppStorage` key of the popover tab the user opened last. The menu bar shows the
