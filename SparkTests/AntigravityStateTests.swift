@@ -11,6 +11,7 @@ final class AntigravityStateTests: XCTestCase {
     }
 
     override func tearDownWithError() throws {
+        UserDefaults.standard.removeObject(forKey: "antigravityLimitsEnabled")
         try? FileManager.default.removeItem(at: root)
     }
 
@@ -92,5 +93,106 @@ final class AntigravityStateTests: XCTestCase {
         let day = await state.earliestActivityDay()
 
         XCTAssertEqual(day, TranscriptCache.dayKey(for: ISO8601DateFormatter().date(from: "2026-12-10T10:00:01Z") ?? Date()))
+    }
+
+    // MARK: - Limits
+
+    private final class Calls: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = 0
+        var count: Int { lock.withLock { value } }
+        func hit() { lock.withLock { value += 1 } }
+    }
+
+    private func limits(remaining: Double) throws -> AntigravityLimits {
+        let json = #"{"status":"SUCCESS","command":{"name":"usage","data":{"groups":[{"name":"G","buckets":["#
+            + #"{"id":"w","name":"Weekly","window":"weekly","remaining_fraction":\#(remaining),"reset_time":"2026-12-21T14:11:11Z"}]}]}}}"#
+        return try XCTUnwrap(AntigravityLimits.parse(stdout: json))
+    }
+
+    private func activeState(calls: Calls, result: Result<AntigravityLimits, AntigravityLimitsFailure>) -> AntigravityState {
+        let state = AntigravityState(directory: root, isAvailable: true) {
+            calls.hit()
+            return result
+        }
+        state.isEnabled = true
+        state.readsLimits = true
+        return state
+    }
+
+    func testReadsTheLimitsAndOffersThemAsTheSnapshot() async throws {
+        let calls = Calls()
+        let state = activeState(calls: calls, result: .success(try limits(remaining: 0.75)))
+
+        state.refreshLimits()
+        await state.limitsTask?.value
+
+        XCTAssertEqual(state.snapshot?.weekly ?? -1, 25, accuracy: 0.001)
+        XCTAssertNil(state.limitsFailure)
+        XCTAssertNotNil(state.limitsUpdatedAt)
+        XCTAssertFalse(state.isLoadingLimits)
+    }
+
+    func testAFailureReplacesTheNumbersWithItsReason() async throws {
+        let calls = Calls()
+        let state = activeState(calls: calls, result: .success(try limits(remaining: 0.5)))
+        state.refreshLimits()
+        await state.limitsTask?.value
+
+        let failing = activeState(calls: calls, result: .failure(.signInNeeded))
+        failing.refreshLimits()
+        await failing.limitsTask?.value
+
+        XCTAssertNil(failing.snapshot)
+        XCTAssertEqual(failing.limitsFailure, .signInNeeded)
+        XCTAssertTrue(failing.connection.needsSignIn)
+    }
+
+    func testDoesNotStartTheCLIAgainWithinTheIntervalUnlessForced() async throws {
+        let calls = Calls()
+        let state = activeState(calls: calls, result: .success(try limits(remaining: 0.5)))
+
+        state.refreshLimits()
+        await state.limitsTask?.value
+        state.refreshLimits()
+        await state.limitsTask?.value
+        XCTAssertEqual(calls.count, 1)
+
+        state.refreshLimits(force: true)
+        await state.limitsTask?.value
+        XCTAssertEqual(calls.count, 2)
+    }
+
+    func testNeverStartsTheCLIWithTheSwitchOffOrWithoutTranscripts() async throws {
+        let calls = Calls()
+        let off = activeState(calls: calls, result: .success(try limits(remaining: 0.5)))
+        off.readsLimits = false
+        off.refreshLimits(force: true)
+        await off.limitsTask?.value
+
+        let inert = AntigravityState(directory: root) {
+            calls.hit()
+            return .failure(.notInstalled)
+        }
+        inert.refreshLimits(force: true)
+        await inert.limitsTask?.value
+
+        XCTAssertEqual(calls.count, 0)
+        XCTAssertNil(off.snapshot)
+    }
+
+    func testTurningTheSwitchOffDropsTheLimits() async throws {
+        let calls = Calls()
+        let state = activeState(calls: calls, result: .success(try limits(remaining: 0.5)))
+        state.refreshLimits()
+        await state.limitsTask?.value
+        XCTAssertNotNil(state.snapshot)
+
+        state.readsLimits = false
+        state.applyLimitsSetting()
+
+        XCTAssertNil(state.limits)
+        XCTAssertNil(state.snapshot)
+        XCTAssertEqual(state.connection, .localOnly)
     }
 }

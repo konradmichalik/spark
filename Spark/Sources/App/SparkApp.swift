@@ -131,7 +131,7 @@ struct SparkApp: App {
             .tooltipHost()
             .background(MenuBarWindowTopPinner())
         } label: {
-            MenuBarLabel(state: state, codex: codex)
+            MenuBarLabel(state: state, codex: codex, antigravity: antigravity)
         }
         .menuBarExtraStyle(.window)
         // Every fetch, not just a changed maximum: a session warning can come due while an
@@ -172,6 +172,7 @@ struct SparkApp: App {
 struct MenuBarLabel: View {
     @ObservedObject var state: AppState
     @ObservedObject var codex: CodexState
+    @ObservedObject var antigravity: AntigravityState
     @AppStorage(UsageProvider.selectionKey) private var selectedProviderRaw = UsageProvider.claude.rawValue
     @State private var now = Date()
     /// One shared timer, so re-rendering the label does not restart it. It only triggers a
@@ -181,7 +182,7 @@ struct MenuBarLabel: View {
     @State private var fade: (from: Double, progress: Double)?
     @State private var fadeTask: Task<Void, Never>?
 
-    private var sources: [any UsageSource] { [state, codex] }
+    private var sources: [any UsageSource] { [state, codex, antigravity] }
 
     private var reading: MenuBarReading {
         MenuBarReading.resolve(

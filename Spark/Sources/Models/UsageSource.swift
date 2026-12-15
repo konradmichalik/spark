@@ -43,6 +43,13 @@ extension ProviderSnapshot {
         self.init(provider: .claude, session: data.session?.utilization, weekly: data.weekly?.utilization, maxUtilization: data.maxUtilization)
     }
 
+    init(antigravity limits: AntigravityLimits) {
+        self.init(
+            provider: .antigravity, session: limits.usageData.session?.utilization, weekly: limits.usageData.weekly?.utilization,
+            maxUtilization: limits.maxUtilization
+        )
+    }
+
     init(codex usage: CodexUsage) {
         self.init(
             provider: .codex, session: usage.usageData.session?.utilization, weekly: usage.usageData.weekly?.utilization,
@@ -91,16 +98,24 @@ extension CodexState: UsageSource {
 extension AntigravityState: UsageSource {
     var provider: UsageProvider { .antigravity }
     var isShown: Bool { isActive }
-    /// No plan limit to read, so the menu bar falls back to another provider's value.
-    var snapshot: ProviderSnapshot? { nil }
-    var connection: MenuBarConnection { .localOnly }
-    var isLoading: Bool { false }
+    /// `nil` while the limits are off or not read yet, so the menu bar falls back to another provider's value.
+    var snapshot: ProviderSnapshot? { readsLimits ? limits.map(ProviderSnapshot.init(antigravity:)) : nil }
+    var connection: MenuBarConnection {
+        guard readsLimits else { return .localOnly }
+        // The CLI is the sign-in, and before the first read there is nothing fresh to show.
+        return .codex(
+            needsSignIn: limitsFailure == .signInNeeded, hasError: limitsFailure.map { $0 != .signInNeeded } ?? false,
+            lastUpdated: limitsUpdatedAt
+        )
+    }
+    var isLoading: Bool { isLoadingLimits }
     var history: [UsageSnapshot] { [] }
-    var lastUpdated: Date? { scannedAt }
-    var tabTooltip: String? { "Local CLI sessions" }
+    var lastUpdated: Date? { limitsUpdatedAt ?? scannedAt }
+    var tabTooltip: String? { readsLimits ? "Limits via the Antigravity CLI" : "Local CLI sessions" }
 
     func refresh() async {
         refreshStats()
         refreshVolumeHistory()
+        refreshLimits(force: true)
     }
 }
