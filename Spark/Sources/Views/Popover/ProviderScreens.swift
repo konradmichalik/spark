@@ -76,7 +76,7 @@ struct ProviderScreen: View {
                 emptyText: codex.isLoading ? nil : "No further limits."
             )
         case .antigravity:
-            DetailNote(text: "Antigravity has no plan limits.")
+            DetailNote(text: "Spark does not read Antigravity's limits.")
         }
     }
 }

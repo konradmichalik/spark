@@ -35,7 +35,7 @@ struct AntigravityConnectionCard: View {
 
     private var note: String {
         let path = AntigravityHome.directory().path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
-        return "Counts tokens of local CLI sessions in \(path). There is no plan limit to show, and Spark never reads "
-            + "the sign-in or contacts Google. Older CLI versions write no token counts."
+        return "Counts tokens of local CLI sessions in \(path). Spark does not read Antigravity's plan limits, "
+            + "and it never reads the sign-in or contacts Google. Older CLI versions write no token counts."
     }
 }

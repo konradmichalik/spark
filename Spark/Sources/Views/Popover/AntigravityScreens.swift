@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// The Antigravity overview: it has no plan limit, so it is a note and the way into the statistics.
+/// The Antigravity overview: Spark reads no plan limit for it, so it is a note and the way into the statistics.
 struct AntigravityOverview: View {
     @ObservedObject var antigravity: AntigravityState
     let open: (PopoverScreen) -> Void
 
     var body: some View {
-        DetailNote(text: "Tokens of local Antigravity CLI sessions. There is no plan limit to show.")
+        DetailNote(text: "Tokens of local Antigravity CLI sessions. Spark does not read its limits.")
         if let days = antigravity.volumeTokensByDay, days.values.contains(where: { $0 > 0 }) {
             VolumeCard(days: VolumeDaySeries.build(tokensByDay: days, timeRange: .sevenDays)) { open(.history) }
         }
