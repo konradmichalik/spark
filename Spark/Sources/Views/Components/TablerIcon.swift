@@ -1,13 +1,15 @@
 import SwiftUI
 
 /// Tabler Icons v3.46.0 (MIT), bundled as template image sets in `Assets.xcassets/Icons`.
-/// Regenerate with `scripts/fetch-tabler-icons.sh`.
+/// Regenerate with `scripts/fetch-tabler-icons.sh`. `brand-antigravity` is Google's mark, drawn from its
+/// official outline in one colour and added by hand: the script leaves it alone.
 ///
 /// The raw value is the asset name. Adding a case without running the script fails
 /// `TablerIconTests.testEveryIconResolvesToABundledAsset` rather than rendering an empty frame.
 enum TablerIcon: String, CaseIterable {
     case activity
     case alertTriangle = "alert-triangle"
+    case brandAntigravity = "brand-antigravity"
     case brandOpenai = "brand-openai"
     case calendarMonth = "calendar-month"
     case chevronLeft = "chevron-left"

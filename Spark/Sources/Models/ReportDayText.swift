@@ -11,7 +11,8 @@ enum ReportDayText {
     static func body(_ day: ReportDay, scope: ReportScope) -> String {
         guard day.total > 0 else { return "No use" }
         let split = scope == .all
-            ? UsageProvider.allCases.map { "\($0.name) \(formatTokenCount(day.tokens[$0] ?? 0))" }.joined(separator: " \u{00B7} ")
+            ? UsageProvider.allCases.compactMap { provider in day.tokens[provider].map { "\(provider.name) \(formatTokenCount($0))" } }
+                .joined(separator: " \u{00B7} ")
             : nil
         return ["\(formatTokenCount(day.total)) tokens", split, day.note].compactMap { $0 }.joined(separator: "\n")
     }

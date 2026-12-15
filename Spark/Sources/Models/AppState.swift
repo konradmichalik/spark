@@ -91,9 +91,9 @@ final class AppState: ObservableObject {
     /// every appearance (via `loadWeeklyReport(offset: 0)`), so reopening the window never
     /// strands the user on a past period they navigated to earlier.
     @Published private(set) var reportOffset = 0
-    /// First day with local Codex activity (a day key), so the report can go back for a Codex-only
-    /// user. Set by the report window, nil while Codex is off or has no files.
-    @Published var codexEarliestDay: String?
+    /// First day with local Codex or Antigravity activity (a day key), so the report can go back for a
+    /// user without Claude history. Set by the report window, nil while both are off or have no files.
+    @Published var extraEarliestDay: String?
 
     // MARK: - OAuth Token (Keychain)
 
@@ -1012,7 +1012,7 @@ final class AppState: ObservableObject {
 
     var canGoToEarlierPeriod: Bool {
         PeriodReport.hasEarlierPeriod(
-            period: reportPeriod, periodOffset: reportOffset, rollups: rollups, earliestExtraDay: codexEarliestDay
+            period: reportPeriod, periodOffset: reportOffset, rollups: rollups, earliestExtraDay: extraEarliestDay
         )
     }
 

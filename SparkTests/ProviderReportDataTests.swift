@@ -67,4 +67,31 @@ final class ProviderReportDataTests: XCTestCase {
         XCTAssertTrue(data.models.isEmpty)
         XCTAssertTrue(data.projects.isEmpty)
     }
+
+    func testAntigravitySumsItsDaysOverTheReportRangesWithoutProjects() {
+        var shown = AntigravitySessionStats()
+        shown.modelTokenTotals = ["agy-model": ModelTokenTotals(input: 200, output: 100), "idle": ModelTokenTotals()]
+        shown.sessionCount = 2
+        let antigravity = AntigravityReportData(
+            dayTokens: ["2026-08-16": 300, "2026-08-09": 100, "2026-08-21": 50], shown: shown
+        )
+
+        let data = ProviderReportData.antigravity(antigravity, report: report(), calendar: calendar)
+
+        XCTAssertEqual(data.provider, .antigravity)
+        XCTAssertEqual(data.currentTokens, 300)
+        XCTAssertEqual(data.previousTokens, 100)
+        XCTAssertEqual(data.sessionCount, 2)
+        XCTAssertEqual(data.models.map(\.label), ["agy-model"])
+        XCTAssertEqual(data.models.first?.providers, [.antigravity])
+        XCTAssertTrue(data.projects.isEmpty)
+    }
+
+    func testAntigravityWithoutScannedDataIsAllZero() {
+        let data = ProviderReportData.antigravity(nil, report: report(), calendar: calendar)
+
+        XCTAssertEqual(data.provider, .antigravity)
+        XCTAssertEqual(data.currentTokens, 0)
+        XCTAssertTrue(data.models.isEmpty)
+    }
 }

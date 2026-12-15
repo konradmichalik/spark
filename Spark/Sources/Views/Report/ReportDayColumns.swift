@@ -104,9 +104,11 @@ extension UsageProvider {
 
 /// Which dots stand for which provider, under the columns in All.
 struct ReportProviderLegend: View {
+    let providers: [UsageProvider]
+
     var body: some View {
         HStack(spacing: 12) {
-            ForEach(UsageProvider.allCases, id: \.self) { ReportLegendItem(colour: $0.dotColour, text: $0.name) }
+            ForEach(providers, id: \.self) { ReportLegendItem(colour: $0.dotColour, text: $0.name) }
         }
         .font(.system(size: 11))
         .foregroundStyle(Theme.inkSecondary)

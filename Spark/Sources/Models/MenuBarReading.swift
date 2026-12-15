@@ -1,12 +1,13 @@
 import Foundation
 
 enum UsageProvider: String, CaseIterable, SegmentLabeled {
-    case claude, codex
+    case claude, codex, antigravity
 
     var segmentLabel: String {
         switch self {
         case .claude: "Claude"
         case .codex: "Codex"
+        case .antigravity: "Antigravity"
         }
     }
 
@@ -14,6 +15,9 @@ enum UsageProvider: String, CaseIterable, SegmentLabeled {
 }
 
 extension UsageProvider {
+    /// Spark reads only local token counts for Antigravity, no plan limit to draw.
+    var hasLimits: Bool { self != .antigravity }
+
     /// The `@AppStorage` key of the popover tab the user opened last. The menu bar shows the
     /// same provider, so switching tabs is how a user picks what the menu bar reports.
     static let selectionKey = "selectedProvider"
@@ -68,6 +72,9 @@ struct MenuBarConnection: Equatable {
     static func codex(needsSignIn: Bool, hasError: Bool, lastUpdated: Date?) -> MenuBarConnection {
         MenuBarConnection(needsReconnect: false, needsSignIn: needsSignIn, hasError: hasError, lastUpdated: lastUpdated ?? .distantPast)
     }
+
+    /// A provider that only counts local tokens has nothing to connect to and nothing that goes stale.
+    static let localOnly = MenuBarConnection(needsReconnect: false, needsSignIn: false, hasError: false, lastUpdated: .distantFuture)
 
     var isDisconnected: Bool { needsReconnect || needsSignIn }
 

@@ -10,6 +10,7 @@ struct ProviderScreen: View {
 
     @EnvironmentObject var state: AppState
     @EnvironmentObject var codex: CodexState
+    @EnvironmentObject var antigravity: AntigravityState
 
     var body: some View {
         switch screen {
@@ -25,6 +26,13 @@ struct ProviderScreen: View {
                     isLoadingVolumeHistory: codex.isLoadingVolumeHistory,
                     onRequestVolume: codex.refreshVolumeHistory
                 )
+            case .antigravity:
+                HistoryScreen(
+                    history: [], rollups: [:], showsLimits: false, volumeSource: "Antigravity",
+                    volumeTokensByDay: antigravity.volumeTokensByDay,
+                    isLoadingVolumeHistory: antigravity.isLoadingVolumeHistory,
+                    onRequestVolume: antigravity.refreshVolumeHistory
+                )
             }
         case .sessions:
             SessionsScreen(sessions: state.activeSessions)
@@ -32,6 +40,7 @@ struct ProviderScreen: View {
             switch provider {
             case .claude: ClaudeStatisticsScreen()
             case .codex: CodexStatisticsScreen(codex: codex)
+            case .antigravity: AntigravityStatisticsScreen(antigravity: antigravity)
             }
         case .limits:
             limits
@@ -49,6 +58,8 @@ struct ProviderScreen: View {
                 style: state.usageDisplayStyle, showStats: state.showStats, showGraph: state.showGraph,
                 showProjection: state.showProjection, open: navigate
             )
+        case .antigravity:
+            AntigravityOverview(antigravity: antigravity, open: navigate)
         }
     }
 
@@ -64,6 +75,8 @@ struct ProviderScreen: View {
                 } ?? LimitSections(limits: [], extras: []),
                 emptyText: codex.isLoading ? nil : "No further limits."
             )
+        case .antigravity:
+            DetailNote(text: "Spark does not read Antigravity's limits.")
         }
     }
 }

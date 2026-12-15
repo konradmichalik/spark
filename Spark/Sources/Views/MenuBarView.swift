@@ -6,6 +6,7 @@ import SwiftUI
 struct MenuBarView: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var codex: CodexState
+    @EnvironmentObject var antigravity: AntigravityState
     @Environment(\.openWindow) private var openWindow
     @AppStorage(UsageProvider.selectionKey) private var selectedProviderRaw = UsageProvider.claude.rawValue
     @AppStorage("showProviderTabValues") private var showProviderTabValues = true
@@ -19,7 +20,7 @@ struct MenuBarView: View {
         return sources.contains { $0.provider == selected && $0.isShown } ? selected : .claude
     }
 
-    private var sources: [any UsageSource] { [state, codex] }
+    private var sources: [any UsageSource] { [state, codex, antigravity] }
 
     private var current: any UsageSource { sources.first { $0.provider == provider } ?? state }
 
@@ -55,10 +56,12 @@ struct MenuBarView: View {
         .onAppear {
             state.startActiveSessionTicker()
             applyRequestedView()
+            antigravity.recheckAvailabilityIfMissing()
         }
         // The popover window can stay alive between opens, then `onAppear` does not run again.
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
             applyRequestedView()
+            antigravity.recheckAvailabilityIfMissing()
         }
         .onReceive(NotificationCenter.default.publisher(for: SparkURL.viewRequested)) { note in
             if let id = note.object as? String { show(view: id) }
@@ -116,7 +119,7 @@ struct MenuBarView: View {
 
     private var tabs: [ProviderTab] {
         let snapshots = sources.compactMap(\.snapshot)
-        return UsageProvider.allCases.map { provider in
+        return sources.filter(\.isShown).map(\.provider).map { provider in
             let value = showProviderTabValues
                 ? MenuBarReading.providerValue(for: provider, snapshots: snapshots, mode: "session")
                 : nil

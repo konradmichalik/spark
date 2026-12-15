@@ -30,6 +30,13 @@ enum ConnectionSummary {
         return ConnectionLine(state: .connected, text: join(["Connected", chatGPTPlan, "via Codex CLI"]))
     }
 
+    /// Antigravity has no sign-in here: Spark only reads local transcripts, so the line says whether it found some.
+    static func antigravity(isEnabled: Bool, isAvailable: Bool) -> ConnectionLine {
+        guard isEnabled else { return ConnectionLine(state: .off, text: "Off") }
+        guard isAvailable else { return ConnectionLine(state: .notFound, text: "No sessions with token counts found") }
+        return ConnectionLine(state: .connected, text: "Reading local sessions")
+    }
+
     private static func signInPath(_ method: AuthMethod) -> String? {
         switch method {
         case .claudeCode: "via the keychain"

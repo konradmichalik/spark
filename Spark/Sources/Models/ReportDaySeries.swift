@@ -5,7 +5,7 @@ struct ReportDay: Identifiable, Equatable, Sendable {
     let date: Date
     /// The day key as `TranscriptCache.dayKey` writes it.
     let key: String
-    /// Fresh tokens per provider; a provider the scope leaves out has 0.
+    /// Fresh tokens per shown provider; a provider the scope leaves out has 0.
     let tokens: [UsageProvider: Int]
     let isToday: Bool
     let isFuture: Bool
@@ -33,6 +33,11 @@ struct ReportDaySeries: Equatable, Sendable {
     /// The mean of the finished days with use. `nil` below `AverageComparison.minimumActiveDays`.
     let dailyAverage: Int?
 
+    /// The providers the days carry, in the order the report lists them.
+    var providers: [UsageProvider] {
+        UsageProvider.allCases.filter { provider in days.first?.tokens[provider] != nil }
+    }
+
     /// Each provider's `dayTokens` are fresh tokens per day key; the scope leaves out the providers
     /// it does not cover.
     static func make(
@@ -41,8 +46,8 @@ struct ReportDaySeries: Equatable, Sendable {
     ) -> ReportDaySeries {
         let today = calendar.startOfDay(for: now)
         func providerTokens(on key: String) -> [UsageProvider: Int] {
-            Dictionary(uniqueKeysWithValues: UsageProvider.allCases.map { provider in
-                (provider, scope.includes(provider) ? data.first { $0.provider == provider }?.dayTokens[key] ?? 0 : 0)
+            Dictionary(uniqueKeysWithValues: data.map { provider in
+                (provider.provider, scope.includes(provider.provider) ? provider.dayTokens[key] ?? 0 : 0)
             })
         }
         let tokens = calendar.dayStarts(from: calendar.startOfDay(for: start), through: calendar.startOfDay(for: end))

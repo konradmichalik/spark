@@ -6,6 +6,10 @@ struct HistoryScreen: View {
     let history: [UsageSnapshot]
     let rollups: [String: DailyRollup]
     var showsVolume = true
+    /// False for a provider without plan limits: the screen is the Volume graph alone.
+    var showsLimits = true
+    /// What the loading and empty notes call the token source.
+    var volumeSource = "Codex"
     var volumeTokensByDay: [String: Int]?
     var isLoadingVolumeHistory = false
     var onRequestVolume: () -> Void = {}
@@ -18,21 +22,28 @@ struct HistoryScreen: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                if showsVolume {
+                if showsVolume, showsLimits {
                     PaperSegments(selection: modeBinding, options: GraphMode.allCases, label: "Graph")
                 }
                 Spacer(minLength: 8)
                 PaperSegments(
-                    selection: $range, options: mode == .volume ? GraphTimeRange.dayGranularityCases : GraphTimeRange.allCases,
+                    selection: $range, options: shownMode == .volume ? GraphTimeRange.dayGranularityCases : GraphTimeRange.allCases,
                     style: .chips, label: "Range", spokenLabel: \.spokenLabel
                 )
             }
-            switch mode {
+            switch shownMode {
             case .limits: limits
             case .volume: volume
             }
         }
+        .onAppear {
+            guard !showsLimits else { return }
+            range = .sevenDays
+            onRequestVolume()
+        }
     }
+
+    private var shownMode: GraphMode { showsLimits ? mode : .volume }
 
     /// Volume has no range below a day, so switching to it moves a shorter range to seven days
     /// in the same change instead of one render later.
@@ -115,13 +126,13 @@ struct HistoryScreen: View {
             if isLoadingVolumeHistory {
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
-                    DetailNote(text: "Reading local Codex token history…")
+                    DetailNote(text: "Reading local \(volumeSource) token history…")
                 }
                 .accessibilityElement(children: .combine)
             } else {
                 DetailNote(text: volumeTokensByDay == nil
                     ? "No daily totals for this range yet. A day is added once it has ended."
-                    : "No local Codex token volume in this range.")
+                    : "No local \(volumeSource) token volume in this range.")
             }
         } else {
             let columns = VolumeColumns.make(days)
