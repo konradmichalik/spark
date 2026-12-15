@@ -22,10 +22,6 @@ struct PopoverHeader: View {
     let onSelect: (UsageProvider) -> Void
     let onReport: () -> Void
 
-    /// Settings > Display can switch off the faint provider colour on the selected tab.
-    static let providerTintKey = "showProviderTint"
-
-    @AppStorage(providerTintKey) private var showProviderTint = true
     @Namespace private var tabSelection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -68,10 +64,15 @@ struct PopoverHeader: View {
             .contentShape(Rectangle())
     }
 
+    /// From three providers on, only the selected tab has room for its name. The others keep logo
+    /// and value, and their name stays in the tooltip and the spoken label.
+    private var showsNameOnlyWhenSelected: Bool { tabs.count > 2 }
+
     private var tabRow: some View {
         HStack(spacing: 2) {
             ForEach(tabs) { tab in
                 tabButton(tab)
+                    .layoutPriority(showsNameOnlyWhenSelected && tab.provider == provider ? 1 : 0)
             }
         }
         .padding(2)
@@ -86,9 +87,11 @@ struct PopoverHeader: View {
         } label: {
             HStack(spacing: 4) {
                 Self.logo(for: tab.provider)
-                Text(tab.provider.segmentLabel)
-                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(Theme.ink)
+                if isSelected || !showsNameOnlyWhenSelected {
+                    Text(tab.provider.segmentLabel)
+                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(Theme.ink)
+                }
                 if let percent {
                     // Small coloured text needs a second signal and ink for its contrast
                     // (docs/design/rules.md, "Colour"): past a threshold the value is ink with an alert icon.
@@ -108,24 +111,27 @@ struct PopoverHeader: View {
             .background {
                 // Only the selected background slides (docs/design/rules.md, "Motion").
                 if isSelected {
-                    selectedBackground(for: tab.provider).matchedGeometryEffect(id: "selectedTab", in: tabSelection)
+                    selectedBackground.matchedGeometryEffect(id: "selectedTab", in: tabSelection)
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isSelected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .tooltip(tab.tooltip)
+        .tooltip(tooltip(for: tab, isSelected: isSelected))
         .accessibilityLabel(ProviderTabSummary.spokenLabel(name: tab.provider.segmentLabel, percent: percent, tone: tab.tone))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint(tab.tooltip ?? "")
     }
 
-    private func selectedBackground(for provider: UsageProvider) -> some View {
+    private func tooltip(for tab: ProviderTab, isSelected: Bool) -> String? {
+        guard showsNameOnlyWhenSelected, !isSelected else { return tab.tooltip }
+        return [tab.provider.segmentLabel, tab.tooltip].compactMap { $0 }.joined(separator: "\n")
+    }
+
+    private var selectedBackground: some View {
         let shape = RoundedRectangle(cornerRadius: 7)
-        return shape.fill(Theme.card)
-            .overlay(shape.fill(provider == .claude && showProviderTint ? Theme.claudeLogo.opacity(0.12) : .clear))
-            .overlay(shape.strokeBorder(Theme.hairline))
+        return shape.fill(Theme.card).overlay(shape.strokeBorder(Theme.hairline))
     }
 
     private var breadcrumb: some View {

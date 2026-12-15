@@ -15,8 +15,15 @@ final class AntigravityState: ObservableObject {
     /// Fresh tokens per day key for the last 31 days, the input of the Volume graph.
     @Published private(set) var volumeTokensByDay: [String: Int]?
     @Published private(set) var isLoadingVolumeHistory = false
+    @Published private(set) var limits: AntigravityLimits?
+    /// Why `limits` is empty, `nil` while it is simply not read yet.
+    @Published private(set) var limitsFailure: AntigravityLimitsFailure?
+    @Published private(set) var limitsUpdatedAt: Date?
+    @Published private(set) var isLoadingLimits = false
 
     @AppStorage("antigravityEnabled") var isEnabled: Bool = true
+    /// Whether Spark may start the CLI to read the plan limits. The statistics need no such thing.
+    @AppStorage("antigravityLimitsEnabled") var readsLimits: Bool = true
     @AppStorage("antigravityStatsPeriod") private(set) var statsPeriod: StatsPeriod = .today
 
     /// Shown in tabs and the report only when this is true.
@@ -27,13 +34,22 @@ final class AntigravityState: ObservableObject {
     private var volumeTask: Task<Void, Never>?
     private var reportDataTask: Task<AntigravityReportData, Never>?
     private var lastVisitRefresh: Date?
+    private(set) var limitsTask: Task<Void, Never>?
+    private var lastLimitsRefresh: Date?
+    private let fetchLimits: @Sendable () async -> Result<AntigravityLimits, AntigravityLimitsFailure>
+    /// A start of the CLI takes about two seconds, and a quota moves slowly.
+    private static let limitsInterval: TimeInterval = 60
     /// Opening a tab again within this window reuses what is shown, so switching tabs does no work.
     private static let visitInterval: TimeInterval = 30
 
     /// The arguments only seed state for tests.
-    init(directory: URL = AntigravityHome.directory(), isAvailable: Bool = false) {
+    init(
+        directory: URL = AntigravityHome.directory(), isAvailable: Bool = false,
+        fetchLimits: @escaping @Sendable () async -> Result<AntigravityLimits, AntigravityLimitsFailure> = { await AntigravityUsageClient.fetch() }
+    ) {
         self.directory = directory
         self.isAvailable = isAvailable
+        self.fetchLimits = fetchLimits
     }
 
     func onLaunch() {
@@ -53,11 +69,54 @@ final class AntigravityState: ObservableObject {
 
     /// The tab's way to ask for fresh numbers: skipped while the last visit is recent.
     func refreshOnVisit() {
+        refreshLimits()
         let now = Date()
         if let last = lastVisitRefresh, now.timeIntervalSince(last) < Self.visitInterval, stats != nil { return }
         lastVisitRefresh = now
         refreshStats()
         refreshVolumeHistory()
+    }
+
+    /// Runs `agy usage` unless the last run is recent. `force` is the footer's refresh button.
+    func refreshLimits(force: Bool = false) {
+        guard isActive, readsLimits else { return }
+        let now = Date()
+        if !force {
+            if isLoadingLimits { return }
+            if let last = lastLimitsRefresh, now.timeIntervalSince(last) < Self.limitsInterval { return }
+        }
+        lastLimitsRefresh = now
+        isLoadingLimits = true
+        limitsTask?.cancel()
+        let fetch = fetchLimits
+        limitsTask = Task {
+            let result = await fetch()
+            guard !Task.isCancelled, self.readsLimits else { return }
+            switch result {
+            case .success(let value):
+                self.limits = value
+                self.limitsFailure = nil
+            case .failure(let failure):
+                self.limits = nil
+                self.limitsFailure = failure
+            }
+            self.limitsUpdatedAt = Date()
+            self.isLoadingLimits = false
+        }
+    }
+
+    /// Called when the Settings switch for the limits changes.
+    func applyLimitsSetting() {
+        limitsTask?.cancel()
+        isLoadingLimits = false
+        lastLimitsRefresh = nil
+        if readsLimits {
+            refreshLimits(force: true)
+        } else {
+            limits = nil
+            limitsFailure = nil
+            limitsUpdatedAt = nil
+        }
     }
 
     func refreshStats() {
@@ -135,6 +194,11 @@ final class AntigravityState: ObservableObject {
             statsTask?.cancel()
             volumeTask?.cancel()
             reportDataTask?.cancel()
+            limitsTask?.cancel()
+            limits = nil
+            limitsFailure = nil
+            limitsUpdatedAt = nil
+            isLoadingLimits = false
             stats = nil
             scannedPeriod = nil
             scannedAt = nil

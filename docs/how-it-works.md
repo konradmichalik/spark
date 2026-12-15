@@ -26,7 +26,9 @@ Only sessions that leave a rollout file are counted. Codex Cloud, the desktop ap
 
 ## Antigravity
 
-`AntigravityState` runs next to `AppState` and `CodexState` and stays inert until a transcript with token counts exists in `~/.gemini/antigravity-cli/brain/<conversation>/.system_generated/logs/transcript_full.jsonl`. There is no sign-in, no polling and no network access: Spark never reads the CLI's credentials or the keyring. Because Spark reads no plan limit for it, the provider reports no snapshot, so the menu bar falls back to Claude.
+`AntigravityState` runs next to `AppState` and `CodexState` and stays inert until a transcript with token counts exists in `~/.gemini/antigravity-cli/brain/<conversation>/.system_generated/logs/transcript_full.jsonl`. Spark never reads the CLI's credentials or the keyring and never contacts Google itself.
+
+The plan limits come from the CLI: `AntigravityUsageClient` runs `agy usage --output-format json` (needs agy 1.5.22 or later, older versions treat `/usage` as a billed model turn) when the popover opens, at most once a minute, with a timeout and an output cap. The CLI authenticates with its own sign-in and Spark reads only its answer: groups of buckets with `window` (`5h` or `weekly`), `remaining_fraction` and `reset_time`. The most used bucket of each window leads the overview, the rest sit under More limits. Without a successful read the provider reports no snapshot, so the menu bar falls back to Claude.
 
 `AntigravitySessionStats` reads one JSON object per step. Only `PLANNER_RESPONSE` steps carry `input_tokens`, `cache_read_tokens` and `output_tokens`, each the step's own count with `input_tokens` excluding the cached part, so fresh tokens are input plus output. A step index counts once, and a conversation without token fields is absent rather than zero. The format is undocumented and the CLI is closed source: lines that do not decode are skipped. A transcript names no working directory, so there is no project split.
 
@@ -39,7 +41,7 @@ Spark/Sources/
               CodexState.swift, CodexUsage.swift, CodexSessionStats.swift,
               CodexTurnSamples.swift, CodexBurnRateRefresh.swift, MenuBarReading.swift,
               AntigravityState.swift, AntigravitySessionStats.swift
-  Services/   UsageClient.swift, KeychainService.swift, CodexAuthReader.swift, CodexUsageClient.swift, AntigravityHome.swift
+  Services/   UsageClient.swift, KeychainService.swift, CodexAuthReader.swift, CodexUsageClient.swift, AntigravityUsageClient.swift, AntigravityHome.swift
   Views/      MenuBarView, ClaudeLogoShape
   Views/Settings/    SettingsView and one file per tab, the shared settings rows and cards
   Views/Report/      WeeklyReportView and its sections

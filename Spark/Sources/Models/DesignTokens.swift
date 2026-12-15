@@ -36,7 +36,7 @@ enum Theme {
     /// Brand red. Not configurable.
     static let accentNS = NSColor.adaptive(light: NSColor(hex: 0xD71921), dark: NSColor(hex: 0xFF5A5F))
     static let warningNS = NSColor.adaptive(light: NSColor(hex: 0xB07800), dark: NSColor(hex: 0xF0B429))
-    /// Claude's logo colour. Only for its logo and the faint tint of its selected tab, never data.
+    /// Claude's logo colour. Only for its logo, never data.
     static let claudeLogoNS = NSColor(hex: 0xC96442)
 
     /// The tooltip's drop shadow, the same black in both modes (docs/design/rules.md, "Colour").

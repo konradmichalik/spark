@@ -103,10 +103,10 @@ private struct ReportLimitRow: View {
     }
 }
 
-/// The Limits slot of a scope without limits Spark reads (Antigravity alone), which keeps its place instead of vanishing.
+/// The Limits slot of a scope without a limit history (Antigravity alone), which keeps its place instead of vanishing.
 struct ReportNoLimitsNote: View {
     var body: some View {
-        Text("Spark does not read Antigravity's limits.")
+        Text("Spark keeps no limit history for Antigravity.")
             .font(.system(size: 12))
             .foregroundStyle(Theme.inkSecondary)
     }

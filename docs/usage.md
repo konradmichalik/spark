@@ -37,7 +37,7 @@ Without a Claude sign-in the Claude tab shows how to connect: load it from the k
 
 With a Codex ChatGPT sign-in present, the popover gets a **Claude | Codex** switch. The menu bar shows the provider of the tab you opened last, so switching tabs is how you choose what it reports. If Codex is selected but has no data yet, the icon shows Claude's value, dimmed.
 
-Each tab also shows that provider's session usage, colored from the warning threshold up, so both can be read without switching. Turn it off under **Settings → Display → Session usage in the tabs**. **Provider colour in the tabs** switches off the faint tint of the selected Claude tab.
+Each tab also shows that provider's session usage, colored from the warning threshold up, so both can be read without switching. Turn it off under **Settings → Display → Session usage in the tabs**.
 
 If a plan lacks the window picked under **Displayed value** (a verified Claude Ultra account and Codex Pro have no 5-hour window, Codex Free only a 30-day one), Spark uses that plan's highest window instead of showing 0%. Without a 5-hour window the overview shows the week on its own, the history and the export leave the session out instead of recording 0%, and no session reset notice is sent.
 
@@ -47,12 +47,12 @@ With **Forecast** enabled, Codex shows where the current session is expected to 
 
 ## Antigravity
 
-Spark counts the tokens of local Antigravity CLI (`agy`) sessions on this Mac and adds an **Antigravity** tab once a transcript carries token counts. It shows statistics only: a seven-day graph of daily tokens (it opens the Volume graph with 7 and 30 days), and under Statistics the messages, sessions, tokens and top models for the chosen period. Spark does not read Antigravity's plan limits, so there is no limits history or forecast, and it never reads the CLI's sign-in or contacts Google. Fresh tokens are input plus output; cached input is not counted. Older CLI versions write no token counts, so their sessions do not appear. Turn the tab off on the Antigravity card under **Settings → Connections**. The menu bar keeps showing Claude's value while this tab is selected.
+Spark counts the tokens of local Antigravity CLI (`agy`) sessions on this Mac and adds an **Antigravity** tab once a transcript carries token counts. It shows the plan limits the CLI reports (a 5-hour session and a week where the plan has them, other groups under More limits), a seven-day graph of daily tokens (it opens the Volume graph with 7 and 30 days), and under Statistics the messages, sessions, tokens and top models for the chosen period. The limits come from the CLI's own `agy usage` command (version 1.5.22 or later), which Spark starts when the popover opens, at most once a minute. Spark never reads the CLI's sign-in or contacts Google itself, and there is no limits history or forecast. Turn the limits off with **Read plan limits** on the Antigravity card, the statistics stay. Fresh tokens are input plus output; cached input is not counted. Older CLI versions write no token counts, so their sessions do not appear. Turn the tab off on the Antigravity card under **Settings → Connections**. With the tab selected the menu bar shows its value once the limits are read, and Claude's until then.
 
 ## Settings
 
 - **General**: refresh mode, launch at login and the data export.
-- **Menu Bar**: the glyph style and the value next to it. With Codex off, the menu bar always shows Claude, and a provider without a plan limit (Antigravity) never reaches it.
+- **Menu Bar**: the glyph style and the value next to it. The menu bar shows the selected tab's provider and falls back to Claude while that provider is off or has no value yet, such as Antigravity before its first limits read.
 - **Display**: bars or ring in the popover, what the popover shows (history, forecast, active sessions, statistics, top projects, API cost estimate with the plan price it compares with: the list price for Pro, Max and Ultra, or what you enter, in dollars without tax) and the provider tab options.
 - **Connections**: one card per provider with its status, plan, sign-in path, installed CLI version and the folder its data is read from (Codex's only while it is on). Claude's card also holds the update hint, the model weeks (Sonnet, Opus, Fable) listed under More limits, and the long-lived token, each behind a disclosure. Codex shows `codex login` and **Check again** when it has no valid sign-in. Antigravity shows whether it found local sessions with token counts.
 - **Notifications**: thresholds, events and a test notification.

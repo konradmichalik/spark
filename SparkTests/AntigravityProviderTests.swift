@@ -3,20 +3,42 @@ import XCTest
 
 @MainActor
 final class AntigravityProviderTests: XCTestCase {
-    func testAsAUsageSourceItIsShownOnlyWhenActiveAndHasNoSnapshot() {
+    override func tearDown() {
+        UserDefaults.standard.removeObject(forKey: "antigravityLimitsEnabled")
+    }
+
+    func testAsAUsageSourceItIsShownOnlyWhenActive() {
         let active = AntigravityState(isAvailable: true)
         active.isEnabled = true
         let source: any UsageSource = active
 
         XCTAssertEqual(source.provider, .antigravity)
         XCTAssertTrue(source.isShown)
-        XCTAssertNil(source.snapshot)
-        XCTAssertFalse(source.connection.isStale(now: Date()))
-        XCTAssertFalse(source.connection.isDisconnected)
 
         active.isEnabled = false
         defer { active.isEnabled = true }
         XCTAssertFalse(source.isShown)
+    }
+
+    func testWithTheLimitsOffItHasNoSnapshotAndNothingToGoStale() {
+        let state = AntigravityState(isAvailable: true)
+        state.isEnabled = true
+        state.readsLimits = false
+        let source: any UsageSource = state
+
+        XCTAssertNil(source.snapshot)
+        XCTAssertFalse(source.connection.isStale(now: Date()))
+        XCTAssertFalse(source.connection.isDisconnected)
+    }
+
+    func testWithTheLimitsOnItCountsAsStaleUntilTheFirstRead() {
+        let state = AntigravityState(isAvailable: true)
+        state.isEnabled = true
+        state.readsLimits = true
+        let source: any UsageSource = state
+
+        XCTAssertNil(source.snapshot)
+        XCTAssertTrue(source.connection.isStale(now: Date()))
     }
 
     func testMenuBarFallsBackToClaudeWhenAntigravityIsSelected() {

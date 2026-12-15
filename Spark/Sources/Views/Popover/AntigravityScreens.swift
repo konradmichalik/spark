@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// The Antigravity overview: Spark reads no plan limit for it, so it is a note and the way into the statistics.
+/// The Antigravity overview: the plan limits the CLI reports, the daily tokens and the way into the statistics.
 struct AntigravityOverview: View {
     @ObservedObject var antigravity: AntigravityState
+    let warning: Double
+    let critical: Double
+    let style: String
     let open: (PopoverScreen) -> Void
 
     var body: some View {
-        DetailNote(text: "Tokens of local Antigravity CLI sessions. Spark does not read its limits.")
+        limitsBlock
         if let days = antigravity.volumeTokensByDay, days.values.contains(where: { $0 > 0 }) {
             VolumeCard(days: VolumeDaySeries.build(tokensByDay: days, timeRange: .sevenDays)) { open(.history) }
         }
@@ -14,12 +17,38 @@ struct AntigravityOverview: View {
             .onAppear { antigravity.refreshOnVisit() }
     }
 
+    @ViewBuilder
+    private var limitsBlock: some View {
+        if !antigravity.readsLimits {
+            DetailNote(text: "Spark does not read Antigravity's limits. Turn it on under Settings, Connections.")
+        } else if let limits = antigravity.limits {
+            if limits.usageData.session != nil || limits.usageData.weekly != nil {
+                UsageSection(
+                    session: limits.usageData.session, week: limits.usageData.weekly, forecast: SessionForecast(.insufficientData),
+                    sessionWindow: limits.sessionWindow ?? SessionProjection.defaultSessionLength,
+                    warning: warning, critical: critical, style: style
+                )
+            } else if limits.additionalLimits.isEmpty {
+                DetailNote(text: "Antigravity reports no limit for this account.")
+            }
+        } else if let failure = antigravity.limitsFailure {
+            WarningBanner(message: failure.message)
+        }
+    }
+
     private var rows: [OverviewRow] {
-        guard let stats = antigravity.stats, stats.fileCount > 0 else { return [] }
-        return [OverviewRow(
-            screen: .statistics, icon: .dots(.statistics), label: "Statistics",
-            value: OverviewSummary.statisticsValue(tokens: stats.realTokens, messages: stats.messageCount)
-        )]
+        var rows: [OverviewRow] = []
+        if let stats = antigravity.stats, stats.fileCount > 0 {
+            rows.append(OverviewRow(
+                screen: .statistics, icon: .dots(.statistics), label: "Statistics",
+                value: OverviewSummary.statisticsValue(tokens: stats.realTokens, messages: stats.messageCount)
+            ))
+        }
+        if let limits = antigravity.limits, antigravity.readsLimits,
+           let value = OverviewSummary.moreLimitsValue(count: limits.additionalLimits.count) {
+            rows.append(OverviewRow(screen: .limits, icon: .dots(.limits), label: "More limits", value: value))
+        }
+        return rows
     }
 }
 

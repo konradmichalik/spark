@@ -49,7 +49,6 @@ struct DisplayTab: View {
     @EnvironmentObject var state: AppState
     @EnvironmentObject var codex: CodexState
     @AppStorage("showProviderTabValues") private var showProviderTabValues = true
-    @AppStorage(PopoverHeader.providerTintKey) private var showProviderTint = true
 
     var body: some View {
         SettingsPage {
@@ -118,11 +117,6 @@ struct DisplayTab: View {
                 SettingsSection(title: "Provider tabs") {
                     SettingsCard {
                         SettingsToggle(title: "Session usage in the tabs", isOn: $showProviderTabValues)
-                        SettingsDivider()
-                        SettingsToggle(
-                            title: "Provider colour in the tabs", subtitle: "A faint tint of the provider's logo colour on its tab.",
-                            isOn: $showProviderTint
-                        )
                     }
                 }
             }

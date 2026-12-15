@@ -71,6 +71,21 @@ enum AllLimits {
         return LimitSections(limits: limits, extras: credits.map { [$0] } ?? [])
     }
 
+    /// Every window beside the session and the week, and the lesser group of a window that several groups share.
+    static func antigravity(
+        _ limits: AntigravityLimits, warning: Double, critical: Double, now: Date = Date(), locale: Locale = .current
+    ) -> LimitSections {
+        let lines = limits.additionalLimits.map { limit in
+            var line = usageLine(
+                limit.label, limit.bucket, window: TimeInterval(limit.windowSeconds),
+                warning: warning, critical: critical, now: now, locale: locale
+            )
+            line.key = limit.id
+            return line
+        }
+        return LimitSections(limits: lines, extras: [])
+    }
+
     // swiftlint:disable:next function_parameter_count
     private static func usageLine(
         _ label: String, _ bucket: UsageBucket, window: TimeInterval, warning: Double, critical: Double, now: Date, locale: Locale
