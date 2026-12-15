@@ -12,7 +12,7 @@ struct AntigravityConnectionCard: View {
     var body: some View {
         SettingsCard {
             ConnectionHeader(name: "Antigravity", line: line) {
-                TablerIconView(.brandAntigravity, size: 22, color: Theme.ink)
+                AntigravityMark(size: 22)
             } trailing: {
                 HStack(spacing: 10) {
                     if line.state == .notFound {

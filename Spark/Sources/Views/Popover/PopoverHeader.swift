@@ -165,8 +165,10 @@ struct PopoverHeader: View {
             switch provider {
             case .claude:
                 ClaudeLogoShape().fill(Theme.claudeLogo)
-            case .codex, .antigravity:
+            case .codex:
                 if let icon = provider.brandIcon { TablerIconView(icon, size: size, color: Theme.ink) }
+            case .antigravity:
+                AntigravityMark(size: size)
             }
         }
         .frame(width: size, height: size)
