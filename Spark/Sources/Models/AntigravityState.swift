@@ -26,6 +26,9 @@ final class AntigravityState: ObservableObject {
     private var statsTask: Task<Void, Never>?
     private var volumeTask: Task<Void, Never>?
     private var reportDataTask: Task<AntigravityReportData, Never>?
+    private var lastVisitRefresh: Date?
+    /// Opening a tab again within this window reuses what is shown, so switching tabs does no work.
+    private static let visitInterval: TimeInterval = 30
 
     /// The arguments only seed state for tests.
     init(directory: URL = AntigravityHome.directory(), isAvailable: Bool = false) {
@@ -48,6 +51,15 @@ final class AntigravityState: ObservableObject {
         refreshStats()
     }
 
+    /// The tab's way to ask for fresh numbers: skipped while the last visit is recent.
+    func refreshOnVisit() {
+        let now = Date()
+        if let last = lastVisitRefresh, now.timeIntervalSince(last) < Self.visitInterval, stats != nil { return }
+        lastVisitRefresh = now
+        refreshStats()
+        refreshVolumeHistory()
+    }
+
     func refreshStats() {
         guard isActive else { return }
         let period = statsPeriod
@@ -58,8 +70,8 @@ final class AntigravityState: ObservableObject {
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard period == self.statsPeriod else { return }
-                self.stats = stats
-                self.scannedPeriod = period
+                if self.stats != stats { self.stats = stats }
+                if self.scannedPeriod != period { self.scannedPeriod = period }
                 self.scannedAt = Date()
             }
         }
@@ -70,15 +82,15 @@ final class AntigravityState: ObservableObject {
         let directory = directory
         let now = Date()
         let cutoff = Calendar.current.date(byAdding: .day, value: -31, to: now) ?? now.addingTimeInterval(-31 * 86_400)
-        isLoadingVolumeHistory = true
+        if volumeTokensByDay == nil { isLoadingVolumeHistory = true }
         volumeTask?.cancel()
         volumeTask = Task.detached {
             let days = AntigravitySessionStats.parse(directory: directory, since: cutoff).dayTokens
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard self.isActive else { return }
-                self.volumeTokensByDay = days
-                self.isLoadingVolumeHistory = false
+                if self.volumeTokensByDay != days { self.volumeTokensByDay = days }
+                if self.isLoadingVolumeHistory { self.isLoadingVolumeHistory = false }
             }
         }
     }

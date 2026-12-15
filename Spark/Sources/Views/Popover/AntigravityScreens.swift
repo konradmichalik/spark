@@ -11,10 +11,7 @@ struct AntigravityOverview: View {
             VolumeCard(days: VolumeDaySeries.build(tokensByDay: days, timeRange: .sevenDays)) { open(.history) }
         }
         OverviewRows(rows: rows, onOpen: open)
-            .onAppear {
-                antigravity.refreshStats()
-                antigravity.refreshVolumeHistory()
-            }
+            .onAppear { antigravity.refreshOnVisit() }
     }
 
     private var rows: [OverviewRow] {
