@@ -39,14 +39,19 @@ struct ReportScopeBar: View {
     private func segment(_ option: ReportScope) -> some View {
         let isSelected = option == selection
         let amount = formatTokenCount(tokens(option))
+        // From three providers on, only the selected segment shows its name, like the popover's tabs.
+        let showsName = isSelected || shown.count < 3
         return Button {
             selection = option
         } label: {
             HStack(spacing: 4) {
-                logos(option)
-                Text(option.segmentLabel)
-                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(Theme.ink)
+                // Four logos in All no longer fit the narrowest window next to the other segments.
+                if option != .all || shown.count < 4 { logos(option) }
+                if showsName {
+                    Text(option.segmentLabel)
+                        .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(Theme.ink)
+                }
                 Text(amount)
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(Theme.inkSecondary)
@@ -62,6 +67,7 @@ struct ReportScopeBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .tooltip(showsName ? nil : option.segmentLabel)
         .accessibilityLabel("\(option.segmentLabel), \(amount) tokens")
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
