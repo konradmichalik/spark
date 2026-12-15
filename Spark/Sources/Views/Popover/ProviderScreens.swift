@@ -59,7 +59,10 @@ struct ProviderScreen: View {
                 showProjection: state.showProjection, open: navigate
             )
         case .antigravity:
-            AntigravityOverview(antigravity: antigravity, open: navigate)
+            AntigravityOverview(
+                antigravity: antigravity, warning: state.warningThreshold, critical: state.criticalThreshold,
+                style: state.usageDisplayStyle, open: navigate
+            )
         }
     }
 
@@ -76,7 +79,18 @@ struct ProviderScreen: View {
                 emptyText: codex.isLoading ? nil : "No further limits."
             )
         case .antigravity:
-            DetailNote(text: "Spark does not read Antigravity's limits.")
+            if !antigravity.readsLimits {
+                DetailNote(text: "Spark does not read Antigravity's limits.")
+            } else if let failure = antigravity.limitsFailure {
+                DetailNote(text: failure.message)
+            } else {
+                LimitsScreen(
+                    sections: antigravity.limits.map {
+                        AllLimits.antigravity($0, warning: state.warningThreshold, critical: state.criticalThreshold)
+                    } ?? LimitSections(limits: [], extras: []),
+                    emptyText: antigravity.isLoadingLimits ? nil : "No further limits."
+                )
+            }
         }
     }
 }

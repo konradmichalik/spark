@@ -26,16 +26,24 @@ struct AntigravityConnectionCard: View {
                 }
             }
             SettingsDivider()
+            SettingsToggle(
+                title: "Read plan limits",
+                subtitle: "Starts the Antigravity CLI (agy usage) now and then. Spark never reads its sign-in.",
+                isOn: $antigravity.readsLimits
+            )
+            SettingsDivider()
             SettingsNote(text: note)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 10)
         }
         .onChange(of: antigravity.isEnabled) { antigravity.applySettingsChange() }
+        .onChange(of: antigravity.readsLimits) { antigravity.applyLimitsSetting() }
     }
 
     private var note: String {
         let path = AntigravityHome.directory().path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
-        return "Counts tokens of local CLI sessions in \(path). Spark does not read Antigravity's plan limits, "
-            + "and it never reads the sign-in or contacts Google. Older CLI versions write no token counts."
+        return "Counts tokens of local CLI sessions in \(path). The plan limits come from the CLI's own usage command, "
+            + "which needs version 1.5.22 or later. Spark never reads the sign-in and never contacts Google itself. "
+            + "Older CLI versions write no token counts."
     }
 }

@@ -118,4 +118,19 @@ final class AntigravityLimitsTests: XCTestCase {
         let stdout = reply(groups: group("G", #"{"id":"x","window":"weekly"}"#))
         XCTAssertNil(AntigravityLimits.parse(stdout: stdout))
     }
+
+    func testTheMoreLimitsScreenListsTheLesserGroupsWithTheirOwnKeys() throws {
+        let stdout = reply(groups: [
+            group("Gemini Models", bucket(id: "g", window: "weekly", remaining: 0.8)),
+            group("Partner Models", bucket(id: "p", window: "weekly", remaining: 0.2))
+        ].joined(separator: ","))
+        let limits = try XCTUnwrap(AntigravityLimits.parse(stdout: stdout))
+
+        let sections = AllLimits.antigravity(limits, warning: 75, critical: 90)
+
+        XCTAssertEqual(sections.limits.map(\.label), ["Gemini Models · Weekly"])
+        XCTAssertEqual(sections.limits.first?.value ?? -1, 20, accuracy: 0.001)
+        XCTAssertNotNil(sections.limits.first?.key)
+        XCTAssertTrue(sections.extras.isEmpty)
+    }
 }

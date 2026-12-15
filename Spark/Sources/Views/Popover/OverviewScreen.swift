@@ -5,7 +5,7 @@ private let fiveHours = SessionProjection.defaultSessionLength
 private let sevenDays: TimeInterval = 7 * 24 * 3600
 
 /// Session and week for one provider in the user's display style (bars or ring).
-private struct UsageSection: View {
+struct UsageSection: View {
     let session: UsageBucket?
     let week: UsageBucket?
     let forecast: SessionForecast
