@@ -1,7 +1,7 @@
 import Foundation
 
 /// Why the plan limits of Antigravity are not shown. Each case reads as one short line, never as a number.
-enum AntigravityLimitsFailure: Equatable, Sendable {
+enum AntigravityLimitsFailure: Error, Equatable, Sendable {
     case notInstalled
     case unsupportedVersion
     case signInNeeded
