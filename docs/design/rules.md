@@ -131,7 +131,7 @@ HStack(alignment: .firstTextBaseline, spacing: 3) {
 - Settings tabs keep the system symbols; dot icons at tab size read poorly.
 - The service status (overview status row, Settings > Status) is one status dot: a plain dot while operational, a dot with the live halo in `warning` for a degraded service or partial outage and in `accent` for a major outage, and a hollow ring while the status cannot be read.
 - Long lists show the first entries and a "Show N more" row that expands in place.
-- Provider tabs show logo, name and session value and are never truncated. A fifth provider goes into a "More" tab.
+- Provider tabs show logo, name and session value and are never truncated. From three providers on, only the selected tab shows its name: the others keep logo and value, and the name sits in their tooltip and spoken label. A fifth provider goes into a "More" tab.
 - The selected tab is persisted and is the provider the menu bar shows.
 
 ## Detail screens
