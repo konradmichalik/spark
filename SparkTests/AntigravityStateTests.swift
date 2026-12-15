@@ -3,7 +3,7 @@ import XCTest
 
 @MainActor
 final class AntigravityStateTests: XCTestCase {
-    private var root = FileManager.default.temporaryDirectory
+    nonisolated(unsafe) private var root = FileManager.default.temporaryDirectory
 
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
