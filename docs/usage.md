@@ -37,7 +37,7 @@ Without a Claude sign-in the Claude tab shows how to connect: load it from the k
 
 With a Codex ChatGPT sign-in present, the popover gets a **Claude | Codex** switch. The menu bar shows the provider of the tab you opened last, so switching tabs is how you choose what it reports. If Codex is selected but has no data yet, the icon shows Claude's value, dimmed.
 
-Each tab also shows that provider's session usage, colored from the warning threshold up, so both can be read without switching. Turn it off under **Settings → Display → Session usage in the tabs**. **Provider colour in the tabs** switches off the faint tint of the selected Claude tab.
+Each tab also shows that provider's session usage, colored from the warning threshold up, so both can be read without switching. Turn it off under **Settings → Display → Session usage in the tabs**.
 
 If a plan lacks the window picked under **Displayed value** (a verified Claude Ultra account and Codex Pro have no 5-hour window, Codex Free only a 30-day one), Spark uses that plan's highest window instead of showing 0%. Without a 5-hour window the overview shows the week on its own, the history and the export leave the session out instead of recording 0%, and no session reset notice is sent.
 

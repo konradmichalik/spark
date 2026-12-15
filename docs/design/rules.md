@@ -28,11 +28,11 @@ All colours come from `Theme` tokens with a light and a dark value. No literal c
 | `dotTrack` | ink at 15 % | ink at 16 % | Unfilled dots |
 | `accent` | `#D71921` | `#FF5A5F` | Brand red |
 | `warning` | `#B07800` | `#F0B429` | Warning ochre |
-| `claudeLogo` | `#C96442` | `#C96442` | Claude's logo and the faint tint of its selected tab, nothing else |
+| `claudeLogo` | `#C96442` | `#C96442` | Claude's logo, nothing else |
 
 - **Red is the brand colour and is not configurable.** It marks the logo's centre dot, the weekly line in graphs, and any value at or above the critical threshold.
 - **Ochre marks values between the warning and the critical threshold.** Nothing else is ochre.
-- **No provider colour in data.** Bars, rings, graphs and numbers are ink, ochre or red, whichever provider they belong to. A provider's colour appears only in its logo in the tab and as a faint tint of the selected tab, and the user can switch it off.
+- **No provider colour in data.** Bars, rings, graphs and numbers are ink, ochre or red, whichever provider they belong to. A provider's colour appears only in its logo. The selected tab is always the plain card.
 - Status colours must differ from ink in lightness, not only in hue.
 - `warning` reaches 3:1 on `card`, so it colours large numbers and graphics only; small warning text also needs an icon or the word.
 

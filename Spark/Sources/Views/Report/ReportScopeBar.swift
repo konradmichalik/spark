@@ -14,7 +14,6 @@ struct ReportScopeBar: View {
     /// The period's fresh tokens of a scope.
     let tokens: (ReportScope) -> Int
 
-    @AppStorage(PopoverHeader.providerTintKey) private var showProviderTint = true
     @Namespace private var selectionSpace
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var isTitleFocused: Bool
@@ -69,9 +68,7 @@ struct ReportScopeBar: View {
 
     private func selectedBackground(_ option: ReportScope) -> some View {
         let shape = RoundedRectangle(cornerRadius: 7)
-        return shape.fill(Theme.card)
-            .overlay(shape.fill(option == .only(.claude) && showProviderTint ? Theme.claudeLogo.opacity(0.12) : .clear))
-            .overlay(shape.strokeBorder(Theme.hairline))
+        return shape.fill(Theme.card).overlay(shape.strokeBorder(Theme.hairline))
     }
 
     private var breadcrumb: some View {

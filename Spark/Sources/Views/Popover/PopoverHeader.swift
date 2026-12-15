@@ -22,10 +22,6 @@ struct PopoverHeader: View {
     let onSelect: (UsageProvider) -> Void
     let onReport: () -> Void
 
-    /// Settings > Display can switch off the faint provider colour on the selected tab.
-    static let providerTintKey = "showProviderTint"
-
-    @AppStorage(providerTintKey) private var showProviderTint = true
     @Namespace private var tabSelection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -115,7 +111,7 @@ struct PopoverHeader: View {
             .background {
                 // Only the selected background slides (docs/design/rules.md, "Motion").
                 if isSelected {
-                    selectedBackground(for: tab.provider).matchedGeometryEffect(id: "selectedTab", in: tabSelection)
+                    selectedBackground.matchedGeometryEffect(id: "selectedTab", in: tabSelection)
                 }
             }
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isSelected)
@@ -133,11 +129,9 @@ struct PopoverHeader: View {
         return [tab.provider.segmentLabel, tab.tooltip].compactMap { $0 }.joined(separator: "\n")
     }
 
-    private func selectedBackground(for provider: UsageProvider) -> some View {
+    private var selectedBackground: some View {
         let shape = RoundedRectangle(cornerRadius: 7)
-        return shape.fill(Theme.card)
-            .overlay(shape.fill(provider == .claude && showProviderTint ? Theme.claudeLogo.opacity(0.12) : .clear))
-            .overlay(shape.strokeBorder(Theme.hairline))
+        return shape.fill(Theme.card).overlay(shape.strokeBorder(Theme.hairline))
     }
 
     private var breadcrumb: some View {
