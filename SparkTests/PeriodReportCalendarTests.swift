@@ -1,6 +1,8 @@
 @testable import Spark
 import XCTest
 
+/// The report covers closed days only: the range, and with it the activity days, the scans and the cost,
+/// ends yesterday for the current period, so the title names what the figures count.
 final class PeriodReportCalendarTests: XCTestCase {
     private let calendar = TestCalendar.berlin()
 
@@ -17,22 +19,21 @@ final class PeriodReportCalendarTests: XCTestCase {
         )
     }
 
-    func testCurrentWeekCalendarEndsToday() {
+    func testCurrentWeekEndsYesterday() {
         let result = report(period: .week)
-        XCTAssertEqual(key(result.calendarStart), "2026-08-15")
-        XCTAssertEqual(key(result.calendarEnd), "2026-08-21")
-        XCTAssertEqual(result.dayTokens["2026-08-21"], 5)
+        XCTAssertEqual(key(result.rangeStart), "2026-08-14")
+        XCTAssertEqual(key(result.rangeEnd), "2026-08-20")
     }
 
-    func testCurrentMonthCalendarRunsFromTheFirstToToday() {
+    func testCurrentMonthRunsFromTheFirstToYesterday() {
         let result = report(period: .month)
-        XCTAssertEqual(key(result.calendarStart), "2026-08-01")
-        XCTAssertEqual(key(result.calendarEnd), "2026-08-21")
+        XCTAssertEqual(key(result.rangeStart), "2026-08-01")
+        XCTAssertEqual(key(result.rangeEnd), "2026-08-20")
     }
 
     func testPastPeriodKeepsItsRange() {
         let result = report(period: .month, offset: 1)
-        XCTAssertEqual(key(result.calendarStart), "2026-07-01")
-        XCTAssertEqual(key(result.calendarEnd), "2026-07-31")
+        XCTAssertEqual(key(result.rangeStart), "2026-07-01")
+        XCTAssertEqual(key(result.rangeEnd), "2026-07-31")
     }
 }

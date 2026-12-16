@@ -54,28 +54,22 @@ struct PeriodReport {
     /// it covers only as many days as the month has had, never a whole month.
     let previousStart: Date
     let previousEnd: Date
-    /// The days the activity calendar draws. Unlike `rangeStart` and `rangeEnd` it includes today
-    /// for the current period, and the current week is the last seven days ending today.
-    let calendarStart: Date
-    let calendarEnd: Date
 
     /// The days from `previousStart` through `previousEnd`, none for an empty window.
     func previousDayCount(calendar: Calendar = .current) -> Int {
         Self.dayCount(from: previousStart, to: previousEnd, calendar: calendar)
     }
 
-    /// The days the cost scan covers. For the current period it has no upper cutoff and runs
-    /// through today, while `rangeEnd` waits for today's rollup.
-    func costDayCount(now: Date = Date(), calendar: Calendar = .current) -> Int {
-        Self.dayCount(from: rangeStart, to: periodOffset == 0 ? now : rangeEnd, calendar: calendar)
+    /// The days the cost scan covers: the closed days of the range, like every other figure of the report.
+    func costDayCount(calendar: Calendar = .current) -> Int {
+        Self.dayCount(from: rangeStart, to: rangeEnd, calendar: calendar)
     }
 
-    /// The time the cost scan covers, from midnight of the first day through now for the current
-    /// period and through the last day otherwise.
-    func costWindow(now: Date = Date(), calendar: Calendar = .current) -> DateInterval {
+    /// The time the cost scan covers, from midnight of the first day through the end of the last day.
+    func costWindow(calendar: Calendar = .current) -> DateInterval {
         let start = calendar.startOfDay(for: rangeStart)
         let dayAfter = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: rangeEnd)) ?? rangeEnd
-        return DateInterval(start: start, end: max(periodOffset == 0 ? now : dayAfter, start))
+        return DateInterval(start: start, end: max(dayAfter, start))
     }
 
     /// Whether `previousStart` to `previousEnd` is only the first days of the month before.
@@ -117,8 +111,6 @@ struct PeriodReport {
             ? (Double(current.real - previous.real) / Double(previous.real)) * 100
             : nil
 
-        let calendarRange = activityRange(range, period: period, offset: periodOffset, now: now, calendar: calendar)
-
         return PeriodReport(
             currentPeriodTokens: current.real,
             previousPeriodTokens: previous.real,
@@ -136,9 +128,7 @@ struct PeriodReport {
             rangeStart: range.start,
             rangeEnd: range.end,
             previousStart: previousRange.start,
-            previousEnd: previousRange.end,
-            calendarStart: calendarRange.start,
-            calendarEnd: calendarRange.end
+            previousEnd: previousRange.end
         )
     }
 
@@ -161,15 +151,6 @@ struct PeriodReport {
         return max(days + 1, 0)
     }
 
-    private static func activityRange(
-        _ range: (start: Date, end: Date), period: ReportPeriod, offset: Int, now: Date, calendar: Calendar
-    ) -> (start: Date, end: Date) {
-        guard offset == 0 else { return range }
-        let today = calendar.startOfDay(for: now)
-        guard period == .week else { return (range.start, today) }
-        return (calendar.date(byAdding: .day, value: -6, to: today) ?? today, today)
-    }
-
     /// The shown window's first day — for a live scan (top projects, per-model split) that needs
     /// a lower cutoff aligned to the same window `build` sums rollups over.
     static func windowStart(
@@ -182,18 +163,17 @@ struct PeriodReport {
         periodRange(period: period, offset: periodOffset, rollups: rollups, now: now, calendar: calendar).start
     }
 
-    /// The upper bound a live scan must respect so a past period doesn't also pick up a later
-    /// one's activity. `nil` for the current period (`periodOffset == 0`), where the scan should
-    /// run through the present moment rather than stop at a fixed day.
+    /// The upper bound a live scan must respect: the shown window's last day, so the figures count
+    /// the same closed days as the title names. For the current period that is yesterday, because
+    /// only closed days are rolled up.
     static func windowEnd(
         period: ReportPeriod = .week,
         periodOffset: Int = 0,
         rollups: [String: DailyRollup],
         now: Date = Date(),
         calendar: Calendar = .current
-    ) -> Date? {
-        guard periodOffset > 0 else { return nil }
-        return periodRange(period: period, offset: periodOffset, rollups: rollups, now: now, calendar: calendar).end
+    ) -> Date {
+        periodRange(period: period, offset: periodOffset, rollups: rollups, now: now, calendar: calendar).end
     }
 
     /// Whether any rollup predates the shown window's first day — used to disable further "go
@@ -302,16 +282,12 @@ struct PeriodReport {
 struct CodexReportRange: Equatable {
     let previousStart: Date
     let start: Date
-    /// `nil` for the current period, where the scan runs through the present moment.
+    /// The start of the day after the range's last day.
     let until: Date?
 
     init(report: PeriodReport, calendar: Calendar = .current) {
         previousStart = calendar.startOfDay(for: report.previousStart)
         start = calendar.startOfDay(for: report.rangeStart)
-        if report.periodOffset > 0, let next = calendar.date(byAdding: .day, value: 1, to: report.rangeEnd) {
-            until = calendar.startOfDay(for: next)
-        } else {
-            until = nil
-        }
+        until = calendar.date(byAdding: .day, value: 1, to: report.rangeEnd).map { calendar.startOfDay(for: $0) }
     }
 }

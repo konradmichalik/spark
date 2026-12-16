@@ -97,8 +97,8 @@ final class ReportOverviewDaysTests: XCTestCase {
         return [key(range.start), key(range.end)]
     }
 
-    func testTheCurrentWeekEndsToday() {
-        XCTAssertEqual(range(.week), ["2026-08-15", "2026-08-21"])
+    func testTheCurrentWeekEndsYesterday() {
+        XCTAssertEqual(range(.week), ["2026-08-14", "2026-08-20"])
     }
 
     func testAMonthShowsEveryDayOfIt() {

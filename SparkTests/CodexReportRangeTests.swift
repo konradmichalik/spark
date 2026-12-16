@@ -19,7 +19,8 @@ final class CodexReportRangeTests: XCTestCase {
         let range = range(now: date("2026-10-08", time: "18:00"))
         XCTAssertEqual(range.start, date("2026-10-01"))
         XCTAssertEqual(range.previousStart, date("2026-09-24"))
-        XCTAssertNil(range.until)
+        // The last closed day is yesterday, so the scan stops at the start of today.
+        XCTAssertEqual(range.until, date("2026-10-08"))
     }
 
     func testTimeOfDayDoesNotChangeTheRange() throws {
