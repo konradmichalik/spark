@@ -85,3 +85,5 @@ With Codex signed in or Antigravity sessions present, a **Provider** filter (All
 ## URL scheme
 
 `open spark://show` opens the popover, for tools that cannot click the menu bar, such as a Stream Deck button. A popover that is already open stays open. `open "spark://show?view=<id>"` also picks the view, using the ids of `views[]` in the data export: `active` opens the active sessions, `session`, `week` and `today` open the overview. A missing or unknown id opens the overview when the popover was closed, while an open popover stays on its current screen. The Codex tab ignores the id. Any other `spark://` URL is ignored.
+
+On macOS 27 the URL does not open a closed popover: the click Spark sends to its menu bar item no longer reaches it, and AppKit offers no call to open the popover from code. With the popover already open, `?view=<id>` still switches the view. Click the menu bar item first, then send the URL ([#139](https://github.com/konradmichalik/spark/issues/139)).
