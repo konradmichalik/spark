@@ -42,19 +42,19 @@ final class PlanPriceTests: XCTestCase {
         XCTAssertNil(PlanPrice.days(for: .all, dayTokens: [:], now: now, calendar: calendar))
     }
 
-    func testTheCurrentReportCountsTodayLikeItsCostScan() {
+    func testTheCurrentReportCountsClosedDaysLikeItsCostScan() {
         let now = TestCalendar.date("2026-10-31")
         let week = PeriodReport.build(rollups: [:], period: .week, periodOffset: 0, now: now, calendar: calendar)
-        XCTAssertEqual(week.costDayCount(now: now, calendar: calendar), 8)
+        XCTAssertEqual(week.costDayCount(calendar: calendar), 7)
         let firstOfMonth = TestCalendar.date("2026-10-01")
         let month = PeriodReport.build(rollups: [:], period: .month, periodOffset: 0, now: firstOfMonth, calendar: calendar)
-        XCTAssertEqual(month.costDayCount(now: firstOfMonth, calendar: calendar), 1)
+        XCTAssertEqual(month.costDayCount(calendar: calendar), 0)
     }
 
     func testAPastReportCountsItsWholeRange() {
         let now = TestCalendar.date("2026-10-31")
         let september = PeriodReport.build(rollups: [:], period: .month, periodOffset: 1, now: now, calendar: calendar)
-        XCTAssertEqual(september.costDayCount(now: now, calendar: calendar), 30)
+        XCTAssertEqual(september.costDayCount(calendar: calendar), 30)
     }
 
     // MARK: - Value
@@ -171,13 +171,13 @@ final class ExtraUsageSpendTests: XCTestCase {
         )
     }
 
-    func testTheReportCostWindowEndsNowOrAfterTheLastDay() {
+    func testTheReportCostWindowEndsAfterTheLastClosedDay() {
         let now = TestCalendar.date("2026-10-31", time: "15:00")
         let week = PeriodReport.build(rollups: [:], period: .week, periodOffset: 0, now: now, calendar: calendar)
-        XCTAssertEqual(week.costWindow(now: now, calendar: calendar).end, now)
-        XCTAssertEqual(week.costWindow(now: now, calendar: calendar).start, TestCalendar.date("2026-10-24", time: "00:00"))
+        XCTAssertEqual(week.costWindow(calendar: calendar).end, TestCalendar.date("2026-10-31", time: "00:00"))
+        XCTAssertEqual(week.costWindow(calendar: calendar).start, TestCalendar.date("2026-10-24", time: "00:00"))
         let september = PeriodReport.build(rollups: [:], period: .month, periodOffset: 1, now: now, calendar: calendar)
-        XCTAssertEqual(september.costWindow(now: now, calendar: calendar).end, TestCalendar.date("2026-10-01", time: "00:00"))
+        XCTAssertEqual(september.costWindow(calendar: calendar).end, TestCalendar.date("2026-10-01", time: "00:00"))
     }
 
     func testTooltipSaysWhenExtraUsageIsUnknown() throws {
