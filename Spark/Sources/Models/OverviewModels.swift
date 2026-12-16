@@ -61,13 +61,23 @@ enum PopoverScreen: Hashable {
 /// The tooltip of a provider tab: plan and sign-in path, whichever is known.
 enum ProviderTabSummary {
     /// What VoiceOver reads for a tab: the alert icon carries a state, so the state is spoken too.
-    static func spokenLabel(name: String, percent: String?, tone: UsageTone) -> String {
+    /// A tab still waiting for its first value is read as loading, not as the placeholder.
+    static func spokenLabel(name: String, percent: String?, tone: UsageTone, isLoading: Bool = false) -> String {
         let state: String? = switch tone {
         case .normal: nil
         case .warning: "warning"
         case .critical: "critical"
         }
-        return [name, percent, state].compactMap { $0 }.joined(separator: ", ")
+        let value = percent ?? (isLoading ? "loading" : nil)
+        return [name, value, state].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// The tab's value. Before the first value arrives a loading tab shows a placeholder of the
+    /// percent's shape, so the tab row does not shift when the number comes in.
+    static func valueText(value: Double?, isLoading: Bool, locale: Locale = .current) -> String? {
+        if let value { return UsageFormat.percent(value, locale: locale) }
+        guard isLoading else { return nil }
+        return UsageFormat.percent(0, locale: locale).replacingOccurrences(of: "0", with: UsageFormat.loadingDigits)
     }
 
     static func tooltip(plan: String?, signIn: String?) -> String? {

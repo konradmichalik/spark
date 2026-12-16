@@ -7,6 +7,8 @@ struct ProviderTab: Identifiable {
     let value: Double?
     let tone: UsageTone
     let tooltip: String?
+    /// The provider is reading its value. Without a value yet, the tab shows a placeholder.
+    var isLoading = false
     var id: UsageProvider { provider }
 }
 
@@ -81,7 +83,7 @@ struct PopoverHeader: View {
 
     private func tabButton(_ tab: ProviderTab) -> some View {
         let isSelected = tab.provider == provider
-        let percent = tab.value.map { UsageFormat.percent($0) }
+        let percent = ProviderTabSummary.valueText(value: tab.value, isLoading: tab.isLoading)
         return Button {
             onSelect(tab.provider)
         } label: {
@@ -119,7 +121,9 @@ struct PopoverHeader: View {
         }
         .buttonStyle(.plain)
         .tooltip(tooltip(for: tab, isSelected: isSelected))
-        .accessibilityLabel(ProviderTabSummary.spokenLabel(name: tab.provider.segmentLabel, percent: percent, tone: tab.tone))
+        .accessibilityLabel(ProviderTabSummary.spokenLabel(
+            name: tab.provider.segmentLabel, percent: tab.value.map { UsageFormat.percent($0) }, tone: tab.tone, isLoading: tab.isLoading
+        ))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityHint(tab.tooltip ?? "")
     }

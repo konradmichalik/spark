@@ -50,6 +50,9 @@ enum UsageFormat {
         return compact(Double(clamped))
     }
 
+    /// Stands in for the digits of a value that is still loading.
+    static let loadingDigits = "\u{2013}\u{2013}"
+
     static func percent(_ value: Double, locale: Locale = .current) -> String {
         let finite = value.isFinite ? value : 0
         return (finite / 100).formatted(.percent.precision(.fractionLength(0)).locale(locale))

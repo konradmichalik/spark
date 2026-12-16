@@ -88,6 +88,28 @@ final class OverviewModelsTests: XCTestCase {
         XCTAssertEqual(ProviderTabSummary.spokenLabel(name: "Codex", percent: nil, tone: .normal), "Codex")
     }
 
+    func testTabValueTextHoldsThePercentWidthWhileTheFirstReadRuns() {
+        let enUS = Locale(identifier: "en_US")
+        XCTAssertEqual(ProviderTabSummary.valueText(value: 25, isLoading: true, locale: enUS), "25%")
+        XCTAssertEqual(ProviderTabSummary.valueText(value: nil, isLoading: true, locale: enUS), "\u{2013}\u{2013}%")
+        XCTAssertNil(ProviderTabSummary.valueText(value: nil, isLoading: false, locale: enUS))
+    }
+
+    func testTabPlaceholderHidesNativeDigitsToo() {
+        let placeholder = ProviderTabSummary.valueText(value: nil, isLoading: true, locale: Locale(identifier: "ar_EG@numbers=arab")) ?? ""
+        XCTAssertTrue(placeholder.contains("\u{2013}\u{2013}"))
+        XCTAssertNil(placeholder.rangeOfCharacter(from: .decimalDigits))
+    }
+
+    func testTabSpokenLabelSaysLoadingInsteadOfThePlaceholder() {
+        XCTAssertEqual(
+            ProviderTabSummary.spokenLabel(name: "Antigravity", percent: nil, tone: .normal, isLoading: true), "Antigravity, loading"
+        )
+        XCTAssertEqual(
+            ProviderTabSummary.spokenLabel(name: "Antigravity", percent: "25 %", tone: .normal, isLoading: true), "Antigravity, 25 %"
+        )
+    }
+
     func testFooterStatusText() {
         let now = Date()
         XCTAssertEqual(FooterText.status(isLoading: true, lastUpdated: nil, now: now), "Updating\u{2026}")
