@@ -95,6 +95,12 @@ final class OverviewModelsTests: XCTestCase {
         XCTAssertNil(ProviderTabSummary.valueText(value: nil, isLoading: false, locale: enUS))
     }
 
+    func testTabPlaceholderHidesNativeDigitsToo() {
+        let placeholder = ProviderTabSummary.valueText(value: nil, isLoading: true, locale: Locale(identifier: "ar_EG@numbers=arab")) ?? ""
+        XCTAssertTrue(placeholder.contains("\u{2013}\u{2013}"))
+        XCTAssertNil(placeholder.rangeOfCharacter(from: .decimalDigits))
+    }
+
     func testTabSpokenLabelSaysLoadingInsteadOfThePlaceholder() {
         XCTAssertEqual(
             ProviderTabSummary.spokenLabel(name: "Antigravity", percent: nil, tone: .normal, isLoading: true), "Antigravity, loading"
