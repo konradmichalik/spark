@@ -131,7 +131,10 @@ struct SessionBlock: View {
             )
             .frame(height: 10)
             // A taller hover target than the dots themselves.
-            .tooltipTarget(isPlaceholder ? nil : reading.barTooltip(reset: reading.resetDate?.resetDescription), title: "Session", reach: 6)
+            .tooltipTarget(
+                isPlaceholder ? nil : reading.barTooltip(reset: reading.resetDate?.resetDescription),
+                title: isPlaceholder ? nil : "Session", reach: 6
+            )
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Session")
@@ -206,7 +209,7 @@ struct WeekBlock: View {
         .contentShape(Rectangle())
         .tooltip(
             isPlaceholder ? nil : BarTooltip.text(window: window, showsForecast: false, elapsed: elapsed, reset: resetDescription),
-            title: label.capitalized, delay: .quick
+            title: isPlaceholder ? nil : label.capitalized, delay: .quick
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label.capitalized)
@@ -305,7 +308,7 @@ struct RingsBlock: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Session")
         .accessibilityValue(isPlaceholder ? "Loading" : reading.accessibilityValue)
-        .tooltip(isPlaceholder ? nil : ringTooltip, title: "Session", delay: .quick)
+        .tooltip(isPlaceholder ? nil : ringTooltip, title: isPlaceholder ? nil : "Session", delay: .quick)
     }
 
     private var ringTooltip: String {
