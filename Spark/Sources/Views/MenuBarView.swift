@@ -119,6 +119,13 @@ struct MenuBarView: View {
         Task { await source.refresh() }
     }
 
+    /// A failing or signed-out provider keeps loading on every poll without ever getting a value,
+    /// so only a healthy one shows the tab placeholder.
+    private static func awaitsFirstValue(_ source: (any UsageSource)?) -> Bool {
+        guard let source, source.isLoading else { return false }
+        return !source.connection.hasError && !source.connection.isDisconnected
+    }
+
     private var tabs: [ProviderTab] {
         let snapshots = sources.compactMap(\.snapshot)
         return sources.filter(\.isShown).map(\.provider).map { provider in
@@ -131,7 +138,7 @@ struct MenuBarView: View {
                 value: value,
                 tone: UsageTone(value: value ?? 0, warning: state.warningThreshold, critical: state.criticalThreshold),
                 tooltip: source?.tabTooltip,
-                isLoading: showProviderTabValues && (source?.isLoading ?? false)
+                isLoading: showProviderTabValues && Self.awaitsFirstValue(source)
             )
         }
     }
