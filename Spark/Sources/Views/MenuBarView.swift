@@ -122,6 +122,7 @@ struct MenuBarView: View {
     private var tabs: [ProviderTab] {
         let snapshots = sources.compactMap(\.snapshot)
         return sources.filter(\.isShown).map(\.provider).map { provider in
+            let source = sources.first { $0.provider == provider }
             let value = showProviderTabValues
                 ? MenuBarReading.providerValue(for: provider, snapshots: snapshots, mode: "session")
                 : nil
@@ -129,7 +130,8 @@ struct MenuBarView: View {
                 provider: provider,
                 value: value,
                 tone: UsageTone(value: value ?? 0, warning: state.warningThreshold, critical: state.criticalThreshold),
-                tooltip: sources.first { $0.provider == provider }?.tabTooltip
+                tooltip: source?.tabTooltip,
+                isLoading: showProviderTabValues && (source?.isLoading ?? false)
             )
         }
     }

@@ -16,16 +16,23 @@ struct MicroLabel: View {
     }
 }
 
+extension EnvironmentValues {
+    /// The usage blocks stand in for values that are still loading: muted dashes instead of the
+    /// numbers and empty bars, at the height the loaded blocks take (docs/design/rules.md, "States").
+    @Entry var usageIsPlaceholder = false
+}
+
 /// A whole percentage in Doto that rolls to a new value (docs/design/rules.md, "Motion").
 private struct HeroNumber: View {
     let value: Double
     let size: CGFloat
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.usageIsPlaceholder) private var isPlaceholder
 
     var body: some View {
         let rounded = Int(value.rounded())
-        Text(String(rounded))
+        Text(isPlaceholder ? UsageFormat.loadingDigits : String(rounded))
             .font(.doto(size: size))
             .contentTransition(.numericText(value: Double(rounded)))
             .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: rounded)
@@ -70,6 +77,8 @@ struct SessionReading {
 struct SessionBlock: View {
     let reading: SessionReading
 
+    @Environment(\.usageIsPlaceholder) private var isPlaceholder
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -91,7 +100,7 @@ struct SessionBlock: View {
                     Text("%")
                         .font(.system(size: 20, weight: .semibold))
                 }
-                .foregroundStyle(reading.tone.color)
+                .foregroundStyle(isPlaceholder ? Theme.inkSecondary : reading.tone.color)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 Spacer(minLength: 12)
@@ -122,7 +131,7 @@ struct SessionBlock: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Session")
-        .accessibilityValue(reading.accessibilityValue)
+        .accessibilityValue(isPlaceholder ? "Loading" : reading.accessibilityValue)
         .accessibilityHint(reading.resetIn.map { "Reset in \($0)" } ?? "")
     }
 }
@@ -173,6 +182,8 @@ struct WeekBlock: View {
     var elapsed: Double?
     let tone: UsageTone
 
+    @Environment(\.usageIsPlaceholder) private var isPlaceholder
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
@@ -183,7 +194,7 @@ struct WeekBlock: View {
                     Text("%")
                         .font(.system(size: 12, weight: .semibold))
                 }
-                .foregroundStyle(tone.color)
+                .foregroundStyle(isPlaceholder ? Theme.inkSecondary : tone.color)
             }
             DotBar(value: value, marker: elapsed.map { $0 * 100 }, tone: tone, pitch: 4, dotSize: 2.6, animatesFill: true)
                 .frame(height: 8)
@@ -195,7 +206,7 @@ struct WeekBlock: View {
         )
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label.capitalized)
-        .accessibilityValue(UsageFormat.percent(value))
+        .accessibilityValue(isPlaceholder ? "Loading" : UsageFormat.percent(value))
         .accessibilityHint(resetDescription ?? "")
     }
 
@@ -242,6 +253,8 @@ struct RingsBlock: View {
     let reading: SessionReading
     let week: WeekBlock?
 
+    @Environment(\.usageIsPlaceholder) private var isPlaceholder
+
     var body: some View {
         HStack(alignment: .center, spacing: 16) {
             ring
@@ -279,7 +292,7 @@ struct RingsBlock: View {
                 Text("%")
                     .font(.system(size: 13, weight: .semibold))
             }
-            .foregroundStyle(reading.tone.color)
+            .foregroundStyle(isPlaceholder ? Theme.inkSecondary : reading.tone.color)
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .padding(24)
@@ -287,7 +300,7 @@ struct RingsBlock: View {
         .frame(width: 132, height: 132)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Session")
-        .accessibilityValue(reading.accessibilityValue)
+        .accessibilityValue(isPlaceholder ? "Loading" : reading.accessibilityValue)
         .tooltip(ringTooltip, title: "Session", delay: .quick)
     }
 

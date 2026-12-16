@@ -33,6 +33,14 @@ struct AntigravityOverview: View {
             }
         } else if let failure = antigravity.limitsFailure {
             WarningBanner(message: failure.message)
+        } else if antigravity.isLoadingLimits {
+            // `agy usage` answers after a few seconds. The placeholder holds the block's height,
+            // so the popover does not grow when the limits arrive.
+            UsageSection(
+                session: UsageBucket(utilization: 0, resetsAt: nil), week: UsageBucket(utilization: 0, resetsAt: nil),
+                forecast: SessionForecast(.insufficientData), warning: warning, critical: critical, style: style
+            )
+            .environment(\.usageIsPlaceholder, true)
         }
     }
 

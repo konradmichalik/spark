@@ -173,6 +173,7 @@ A figure is set against the usual one in the same words everywhere (`AverageComp
 | Critical (≥ critical threshold) | Value, bar and menu bar glyph in `accent` |
 | Stale or error | Menu bar label at 35 % opacity when the connection is lost, Codex needs a new sign-in, the shown provider reports an error, or the last update is older than an hour; existing status row in the popover |
 | Not connected | Empty dot ring with a link icon, one sentence, one primary action, one secondary link |
+| Loading, no value yet | `––` in `inkSecondary` where the number goes (`–– %` on a provider tab), empty dot bars, at the size the loaded value takes, so nothing moves when it arrives. Still, no shimmer. VoiceOver reads "loading". A later refresh keeps showing the last value |
 
 Other providers stay usable when one is disconnected.
 
