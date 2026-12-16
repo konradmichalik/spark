@@ -52,7 +52,6 @@ struct MenuBarView: View {
         .frame(width: 320)
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.paper)
-        .background(WindowResizer())
         .onAppear {
             state.startActiveSessionTicker()
             applyRequestedView()

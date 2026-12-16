@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 // MARK: - Status Row
@@ -34,35 +33,5 @@ struct StatusRow: View {
         .tooltip(detail, title: title)
         .accessibilityLabel(headline)
         .accessibilityHint("Opens \(URL(staticString: url).host ?? "the status page")")
-    }
-}
-
-// MARK: - Window Resizer
-
-/// Measures the SwiftUI content size via GeometryReader and forces the
-/// hosting NSPanel to match, working around the MenuBarExtra resize bug.
-struct WindowResizer: View {
-    var body: some View {
-        GeometryReader { proxy in
-            Color.clear
-                .onChange(of: proxy.size) { _, newSize in
-                    resizeHostingWindow(to: newSize)
-                }
-                .onAppear {
-                    resizeHostingWindow(to: proxy.size)
-                }
-        }
-    }
-
-    private func resizeHostingWindow(to size: CGSize) {
-        DispatchQueue.main.async {
-            guard let panel = NSApp.windows.first(where: { $0 is NSPanel && $0.isVisible }) else { return }
-            let contentRect = panel.contentRect(forFrameRect: panel.frame)
-            let deltaHeight = size.height - contentRect.size.height
-            var frame = panel.frame
-            frame.origin.y -= deltaHeight
-            frame.size.height += deltaHeight
-            panel.setFrame(frame, display: true)
-        }
     }
 }
